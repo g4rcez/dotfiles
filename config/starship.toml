@@ -1,5 +1,6 @@
 "$schema" = "https://starship.rs/config-schema.json"
 add_newline = true
+command_timeout = 2000
 palette = "tokyonight"
 format = """
 $status\
@@ -145,7 +146,8 @@ description = "Show time since last commit"
 format = "[󰚰 $output]($style) "
 shell = ["bash", "--norc", "--noprofile"]
 style = "purple"
-when = 'git rev-parse --is-inside-work-tree 2> /dev/null'
+require_repo = true
+when = true
 command = '''
 ts=$(git log -1 --pretty=format:%cr 2>/dev/null) || exit 0
 printf '%s' "${ts% ago}"
@@ -196,7 +198,8 @@ description = "Show icon of git host platform"
 format = "[$output]($style) "
 shell = ["bash", "--norc", "--noprofile"]
 style = "white"
-when = 'git rev-parse --is-inside-work-tree 2> /dev/null'
+require_repo = true
+when = true
 
 [custom.worktree]
 command = "echo "
@@ -204,6 +207,7 @@ description = "Show icon when inside a git worktree"
 format = "[$output]($style) "
 shell = ["bash", "--norc", "--noprofile"]
 style = "green"
+require_repo = true
 when = '[ "$(cd "$(git rev-parse --git-dir 2>/dev/null)" && pwd)" != "$(cd "$(git rev-parse --git-common-dir 2>/dev/null)" && pwd)" ]'
 
 [custom.dir]
