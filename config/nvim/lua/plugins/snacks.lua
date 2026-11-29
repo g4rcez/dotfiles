@@ -247,6 +247,10 @@ return {
             set(0, "SnacksPickerListBorder", { fg = bg, bg = bg })
             set(0, "SnacksPickerList", { bg = bg })
             set(0, "SnacksPickerListTitle", { fg = bg, bg = bg })
+            -- Snacks does not know Rex by name. Rex speaks the same graphics protocol as Ghostty.
+            if vim.env.TERM_PROGRAM == "rex" then
+                vim.env.SNACKS_GHOSTTY = "1"
+            end
             ---@type snacks.Config
             ---@class snacks.picker.resume.Opts
             ---@field source? string
@@ -255,6 +259,8 @@ return {
             return vim.tbl_deep_extend("force", opts, {
                 gh = { enabled = true },
                 git = { enabled = true },
+                -- Image files only (Oil preview, `:edit`). Inline images in documents stay off.
+                image = { enabled = true, doc = { enabled = false } },
                 input = { enabled = true },
                 scope = { enabled = true },
                 words = { enabled = true },
