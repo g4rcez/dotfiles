@@ -1,0 +1,154 @@
+#!/usr/bin/env zsh
+: ${DOTFILES:=${0:A:h:h}}
+source "$DOTFILES/bin/lib/family.zsh"
+
+# To add a command: add a COMMANDS entry and a cmd_<name> function.
+COMMANDS=(
+    'clean:delete every node_modules directory under the current directory'
+    'find:search code with git grep (accepts git grep options and paths)'
+    'history:search deleted or changed code in commits (regex first, then git log options)'
+    'update:update pi, LS_COLORS, mise, npm globals and brew'
+    'pi-update:install and select the latest pi with mise'
+    'ls-colors:regenerate config/zsh/ls.sh from the vivid theme'
+    'flush-dns:flush the macOS DNS cache'
+    'karabiner-reset:restart the Karabiner agent'
+    'secret-uuid:encrypt a value with openssl, then base64'
+    'clear-nvim:delete the nvim cache, share and state directories'
+    'fn-history:show how one function changed (function name, then file)'
+    'hotspots:list the files that change most often (accepts git log options)'
+    'loc:count lines of code per language with tokei'
+    'ip:print local and remote IP addresses (all: every interface address)'
+    'ds-clean:delete .DS_Store files under the current directory'
+)
+# The menu and completion show this order, so new entries can go anywhere above.
+COMMANDS=("${(@o)COMMANDS}")
+
+cmd_clean() {
+    # Reject arguments so that `dev clean <path>` cannot delete from the current directory by mistake.
+    if (($# > 0)); then
+        print -u2 -r -- "Usage: dev clean"
+        return 2
+    fi
+
+    find . -name "node_modules" -type d -prune -exec rm -rf '{}' +
+}
+
+# Shows the enclosing function of each match; add -W to print the whole function.
+cmd_find() {
+    git grep --untracked --line-number --show-function --heading --break -I "$@"
+}
+
+# For code that `find` cannot see: shows commits on any ref that added or removed a matching line.
+cmd_history() {
+    git log --all --patch --function-context -G "$@"
+}
+
+cmd_pi_update() {
+    mise install pi@latest
+    mise use -g pi@latest
+}
+
+cmd_ls_colors() {
+    (($+commands[vivid])) || {
+        print -u2 -r -- "dev ls-colors: vivid is not installed"
+        return 1
+    }
+
+    local target="$DOTFILES/config/zsh/ls.sh"
+    local colors temp
+    colors="$(vivid -d "$DOTFILES/config/vivid/database.yml" generate "$DOTFILES/config/vivid/theme.yaml")" || return $?
+    temp="$(mktemp "$target.XXXXXX")" || return $?
+    if ! printf "export LS_COLORS='%s'\\n" "$colors" >|"$temp"; then
+        rm -f -- "$temp"
+        return 1
+    fi
+    if ! mv -f -- "$temp" "$target"; then
+        rm -f -- "$temp"
+        return 1
+    fi
+    print -r -- "vivid updated; restart or reload zsh to apply the new LS_COLORS"
+}
+
+cmd_update() {
+    cmd_pi_update || return
+    cmd_ls_colors || return
+    (($+commands[mise])) && mise self-update
+    (($+commands[npm])) && "$DOTFILES/bin/nodex" update-globals
+    if (($+commands[brew])); then
+        brew update && brew upgrade
+    fi
+}
+
+cmd_flush_dns() {
+    sudo dscacheutil -flushcache
+    sudo killall -HUP mDNSResponder
+}
+
+cmd_karabiner_reset() {
+    launchctl stop org.pqrs.karabiner.karabiner_console_user_server
+    sleep 0.5
+    launchctl start org.pqrs.karabiner.karabiner_console_user_server
+}
+
+cmd_clear_nvim() {
+    rm -rf "$HOME/.cache/nvim"
+    rm -rf "$HOME/.local/share/nvim"
+    rm -rf "$HOME/.local/state/nvim"
+}
+
+cmd_secret_uuid() {
+    echo -n "$1" | openssl enc -e -aes-256-cbc -a -salt | base64
+}
+
+cmd_fn_history() {
+    if (($# != 2)); then
+        print -u2 -r -- "Usage: dev fn-history <function> <file>"
+        return 2
+    fi
+
+    git log -L ":$1:$2"
+}
+
+cmd_hotspots() {
+    setopt localoptions pipefail
+    # sed reads all input, so pipefail does not report a broken pipe as `head` would.
+    git log --format= --name-only "$@" | awk NF | sort | uniq -c | sort -rn | sed -n '1,20p'
+}
+
+cmd_loc() {
+    (($+commands[tokei])) || {
+        print -u2 -r -- "dev loc: tokei is not installed"
+        return 1
+    }
+
+    tokei "$@"
+}
+
+cmd_ip() {
+    case "$*" in
+    '')
+        print -n -- 'local:  '
+        ipconfig getifaddr en0 || print -r -- 'unavailable'
+        print -n -- 'remote: '
+        dig -4 +short myip.opendns.com @resolver1.opendns.com
+        ;;
+    all)
+        ifconfig -a | grep -o 'inet6\? \(addr:\)\?\s\?\(\(\([0-9]\+\.\)\{3\}[0-9]\+\)\|[a-fA-F0-9:]\+\)' | awk '{ sub(/inet6? (addr:)? ?/, ""); print }'
+        ;;
+    *)
+        print -u2 -r -- "Usage: dev ip [all]"
+        return 2
+        ;;
+    esac
+}
+
+cmd_ds_clean() {
+    if (($# > 0)); then
+        print -u2 -r -- "Usage: dev ds-clean"
+        return 2
+    fi
+
+    find . -type f -name '*.DS_Store' -ls -delete
+}
+
+family_main "$@"

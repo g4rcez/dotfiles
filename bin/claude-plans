@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Pick a past Claude Code plan and read it in leaf. Usage: claude-plans [query]
+set -euo pipefail
+
+source "$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/dotfiles-shell.sh"
+source "$DOTFILES_DIR/config/zsh/fzf.sh"
+
+shopt -s nullglob
+files=("$HOME/.claude/plans/"*.md)
+if [[ ${#files[@]} -eq 0 ]]; then
+    echo "claude-plans: no plans in ~/.claude/plans" >&2
+    exit 0
+fi
+
+# Newest first, as "title<TAB>path". The filename is the title when there is no heading.
+list_plans() {
+    command ls -t -- "${files[@]}" | while IFS= read -r file; do
+        title=$(awk '/^# / { sub(/^# /, ""); print; exit }' "$file")
+        printf '%s\t%s\n' "${title:-$(basename "$file" .md)}" "$file"
+    done
+}
+
+selected=$(list_plans | fzf --border-label "claude-plans" --prompt "> " --no-sort \
+    --delimiter $'\t' --with-nth 1 --query "${1:-}" \
+    --preview "bash \"$DOTFILES_DIR/bin/lessfilter.sh\" {2}") || exit 0
+
+exec leaf open "${selected#*$'\t'}"

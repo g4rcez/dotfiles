@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Browse a directory in Neovim with Oil and a file preview.
+set -euo pipefail
+
+if (($# > 1)); then
+    printf 'Usage: fs [directory]\n' >&2
+    exit 2
+fi
+
+cd -- "${1:-.}"
+# A file argument stops persistence.nvim from restoring a session. Do not pass a
+# plain directory: the Snacks explorer opens it on top of Oil.
+exec nvim -c 'Oil --preview .' "oil://$PWD/"
