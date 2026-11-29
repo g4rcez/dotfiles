@@ -281,3 +281,10 @@ bind.prefix("v", "copy_mode")
 bind.prefix("enter", "copy_mode")
 
 bind.cmd("e", "filepicker")
+
+-- >>> leaf >>>
+-- Managed by `leaf rex install`; `leaf rex uninstall` removes it.
+-- plugin: 8468371fdc7c964f
+dofile("/Users/garcez/.config/rex/plugins/leaf/init.lua").setup({ bin = { "/opt/homebrew/bin/leaf" } })
+-- open: idle dither simulator
+-- <<< leaf <<<
