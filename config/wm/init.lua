@@ -80,8 +80,8 @@ wm.config {
     -- `fps` is how many frames per second the windows move at (30 to 240; a 60 Hz screen caps it at 60).
     -- `wm animations` shows which kinds run, and `wm animations off overlays` switches one.
     animations = {
+        fps = 240,
         enabled = true,                                    -- master switch: every animation is off
-        fps = 120,
         windows = { enabled = true },                      -- a window that opens, closes or resizes
         special = { enabled = true, style = "slide" },     -- the scratchpad toggle
         workspaces = { enabled = false, style = "slide" }, -- "slide" slides the windows in when you switch workspace
@@ -237,9 +237,9 @@ local windows = {
     ["shift-r"] = { "window remember --title", "Remember window (with title)" },
     ["shift-x"] = { "window forget --title", "Forget window (with title)" },
     a = { "focus left --wrap", "Focus left" },
-    d = { "focus right --wrap", "Focus right" },
     b = { "balance", "Balance" },
     c = { "window center", "Center (floats the window)" },
+    d = { "focus right --wrap", "Focus right" },
     comma = { "focus monitor prev", "Previous monitor" },
     down = { "swap down", "Swap down" },
     equal = { "resize smart +50", "Bigger" },
@@ -257,7 +257,7 @@ local windows = {
     p = { "window pip toggle", "Picture in picture" },
     enter= { "palette tabs", "Palette tabs" },
     period = { "focus monitor next", "Next monitor" },
-    r = { "rotate", "Remember window" },
+    r = { "layout rotate cw", "Rotate cw" },
     s = { "layout set scrolling", "Scrolling layout" },
     t = { "layout set tiling", "Tiling layout" },
     right = { "swap right", "Swap right" },
