@@ -2,7 +2,6 @@ import { defineConfig } from "dots";
 import os from "node:os";
 import path from "node:path";
 import { espanso } from "./bunsen/espanso";
-import { karabiner } from "./bunsen/karabiner";
 
 const file = (...strings: string[]) =>
     path.resolve(os.homedir(), "dotfiles", ...strings);
@@ -10,7 +9,8 @@ const file = (...strings: string[]) =>
 const EDITOR = "nvim";
 
 export default defineConfig({
-    profiles: { osx: { espanso, karabiner } },
+    config: file("config"),
+    profiles: { osx: { espanso } },
     env: {
         shells: ["zsh"],
         exportFile: "~/.config/bunsen/env.sh",
