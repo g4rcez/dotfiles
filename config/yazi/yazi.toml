@@ -6,18 +6,7 @@ sort_sensitive = true
 sort_dir_first = true
 show_symlink = true
 
-[[plugin.prepend_fetchers]]
-id   = "mime"
-name = "*"
-run  = "mime-ext"
-prio = "high"
+[manager]
+linemode = "size"
+sort_by = "size"
 
-[[plugin.prepend_fetchers]]
-id   = "git"
-name = "*"
-run  = "git"
-
-[[plugin.prepend_fetchers]]
-id   = "git"
-name = "*/"
-run  = "git"
