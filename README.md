@@ -29,7 +29,7 @@ The setup is opinionated and designed for my machines. TypeScript and Bun, toget
 ```text
 dotfiles/
 ├── dotfiles.config.ts       # Bunsen deployment config, environment, and symlink map
-├── install                   # Conservative bootstrap script
+├── install                   # Machine setup script
 ├── Brewfile                  # Homebrew formulae and casks
 ├── .tool-versions            # Runtime versions managed by mise
 ├── bunsen/                   # Generated Karabiner and Espanso profiles
@@ -58,35 +58,38 @@ dotfiles/
 
 ## Installation
 
-The deployment is deliberately split into bootstrap and apply steps. Clone to `~/dotfiles`, which is the path used by [`dotfiles.config.ts`](dotfiles.config.ts):
+Run the installer. You do not need to clone the repository first:
 
 ```bash
-git clone https://github.com/g4rcez/dotfiles "$HOME/dotfiles"
-cd "$HOME/dotfiles"
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/g4rcez/dotfiles/master/install)"
+```
 
-# Install the pinned JavaScript dependencies.
-bun install --frozen-lockfile
+For the minimal setup, add `install --minimal` after the closing quote. The script clones the repository to `~/dotfiles`, which is the path used by [`dotfiles.config.ts`](dotfiles.config.ts), and runs the installer from that checkout. It uses an existing checkout without an update. On a Mac without the Command Line Tools, it installs Homebrew first. It asks for your confirmation and `sudo` password, so do not pipe it into `bash`.
 
-# Create local directories, link ~/.zshrc, and bootstrap mise if needed.
-bash install
+From an existing checkout, run `bash install`.
 
-# Validate and inspect the deployment before changing other files.
+`bash install` runs these steps in order. You can run it again.
+
+1. Creates `~/.config`, `~/.tmp`, and `~/tools`, and links `~/.zshrc`. It refuses to replace a conflicting `~/.zshrc`.
+2. Bootstraps mise if missing.
+3. On macOS, installs Homebrew if missing and applies the [`Brewfile`](Brewfile).
+4. Installs the tool versions pinned in `config/mise/config.toml`.
+5. Runs `bun install --frozen-lockfile`, `dots validate`, and `dots apply` (profile `osx` on macOS). `dots apply` renames a conflicting destination to `<name>.backup.<timestamp>`.
+6. Installs znap, enables the `.githooks` secret scan, and restores the Neovim plugins.
+7. Copies `config/claude/settings.json` to `~/.claude/settings.json` if that file is missing.
+8. On macOS, builds `Open in Neovim.app` and runs `bin/setup-osx`. This uses `sudo` to change system settings: it enables the firewall and disables Spotlight indexing.
+
+Use `bash install --minimal` to only create the directories, link `~/.zshrc`, and bootstrap mise.
+
+After you change the configuration, review the deployment before you apply it:
+
+```bash
 dots validate
 dots diff
-
-# Apply the reviewed deployment when ready.
 dots apply
 ```
 
-`bash install` creates `~/.config`, `~/.tmp`, and `~/tools`. It links only `~/.zshrc`, refuses to replace a conflicting file, and does not run `dots apply`. If mise is missing, the script bootstraps it before returning.
-
-The [`Brewfile`](Brewfile) is optional and is not applied by `install`. Review it before installing its formulae and casks:
-
-```bash
-brew bundle --file="$PWD/Brewfile"
-```
-
-If the repository lives somewhere other than `~/dotfiles`, update the `file()` helper in `dotfiles.config.ts` before applying the Bunsen configuration.
+If the repository is not at `~/dotfiles`, only `--minimal` works. The `file()` helper in `dotfiles.config.ts` and the node `postinstall` in `config/mise/config.toml` use that path.
 
 ## Deployment model
 
@@ -99,7 +102,7 @@ If the repository lives somewhere other than `~/dotfiles`, update the `file()` h
 
 Review the output of `dots diff` before every `apply`. Use `dots status` to inspect the current deployment.
 
-`~/.claude/settings.json` is not tracked, and its hook paths are absolute. Do not create `~/.claude/CLAUDE.md`: Claude Code loads it together with `AGENTS.md`, so a copy doubles the context cost.
+`~/.claude/settings.json` is not tracked. `install` copies the template `config/claude/settings.json` when that file is missing. Do not create `~/.claude/CLAUDE.md`: Claude Code loads it together with `AGENTS.md`, so a copy doubles the context cost.
 
 ## Shell
 
