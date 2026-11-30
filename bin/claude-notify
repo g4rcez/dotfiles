@@ -3,9 +3,21 @@ set -euo pipefail
 
 title="${1:-Claude Code}"
 message="${2:-Task needs attention}"
+session="${3:-}"
+window="${4:-}"
+block="${5:-}"
 
 if command -v terminal-notifier >/dev/null 2>&1; then
-  terminal-notifier -title "$title" -message "$message"
+  args=(-title "$title" -message "$message")
+  if [[ -n $session && -n $window && -n $block ]]; then
+    # A click runs with a minimal environment, so use an absolute path to rex.
+    rex="$(command -v rex || echo "$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex")"
+    printf -v click 'open -b com.superlogical.rex; %q do session.select %q %q; %q focus -s %q %q' \
+      "$rex" "session_id=$session" "window_id=$window" "$rex" "$session" "$block"
+    # The group makes a new report for a pane replace its old notification.
+    args+=(-group "rex-$block" -execute "$click")
+  fi
+  terminal-notifier "${args[@]}"
 elif command -v osascript >/dev/null 2>&1; then
   osascript -e "display notification \"${message//"/\\"}\" with title \"${title//"/\\"}\""
 else
