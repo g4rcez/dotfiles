@@ -63,4 +63,4 @@ _family() {
     "$completer"
 }
 
-compdef _family commit gitx ghpr ghx proc dk rmx filex sys pick nodex zshx
+compdef _family commit gitx ghpr ghx proc dk rmx filex pick nodex zshx dev

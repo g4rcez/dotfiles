@@ -149,7 +149,6 @@ fi
 export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
 export LESSOPEN="${LESSOPEN:-|$DOTFILES/bin/lessfilter.sh %s}"
 export YSU_MESSAGE_POSITION="${YSU_MESSAGE_POSITION:-after}"
-export MISE_NODE_DEFAULT_PACKAGES_FILE="${MISE_NODE_DEFAULT_PACKAGES_FILE:-$DOTFILES/config/mise/defaults/node}"
 
 # Podman socket discovery is useful for Docker-compatible clients but is not
 # needed for every shell. Defer the machine query until podman is first used.

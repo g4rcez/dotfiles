@@ -112,6 +112,7 @@ typeset -a SOURCE=(
     "$DOTFILES/config/zsh/completion/_claude.zsh"
     "$DOTFILES/config/zsh/completion/_worktree.zsh"
     "$DOTFILES/config/zsh/completion/_family.zsh"
+    "$DOTFILES/config/zsh/completion/_dots.zsh"
     "$DOTFILES/config/zsh/syntax-highlighting.zsh"
     "${XDG_CONFIG_HOME:-$HOME/.config}/bunsen/env.sh"
 )

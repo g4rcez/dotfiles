@@ -68,11 +68,6 @@ if [[ "$OSTYPE" != darwin* ]] && (($+commands[xclip])); then
     alias pbcopy='xclip -sel clip'
     alias pbpaste='xclip -selection clipboard -o'
 fi
-############################################################################
-## network
-alias remoteip="dig +short myip.opendns.com @resolver1.opendns.com"
-alias localip="ipconfig getifaddr en0"
-alias ips="ifconfig -a | grep -o 'inet6\? \(addr:\)\?\s\?\(\(\([0-9]\+\.\)\{3\}[0-9]\+\)\|[a-fA-F0-9:]\+\)' | awk '{ sub(/inet6? (addr:)? ?/, \"\"); print }'"
 
 ############################################################################
 ## osx
@@ -82,7 +77,6 @@ if [[ "$(uname)" == "Darwin" ]]; then
     # macOS has no `sha1sum`, so use `shasum` as a fallback
     command -v sha1sum >/dev/null || alias sha1sum="shasum"
     command -v hd >/dev/null || alias hd="hexdump -C"
-    alias dsclean="find . -type f -name '*.DS_Store' -ls -delete"
 fi
 
 function dotenv() {
