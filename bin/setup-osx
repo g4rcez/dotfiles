@@ -9,7 +9,7 @@ defaults write -g ApplePressAndHoldEnabled -bool false
 
 # Reveal IP address, hostname, OS version, etc. when clicking the clock
 # in the login window
-defaults write /Library/Preferences/com.apple.loginwindow AdminHostInfo HostName
+sudo defaults write /Library/Preferences/com.apple.loginwindow AdminHostInfo HostName
 
 # Increase sound quality for Bluetooth headphones/headsets
 defaults write com.apple.BluetoothAudioAgent "Apple Bitpool Min (editable)" -int 40
@@ -19,10 +19,10 @@ defaults write com.apple.BluetoothAudioAgent "Apple Bitpool Min (editable)" -int
 defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
 
 # Enable Firewall Service
-/usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
 
 # Enable Stealth Mode (Prevent others from discovering your Mac)
-/usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on
 
 # Set a really fast key repeat
 defaults write NSGlobalDomain KeyRepeat -int 1
@@ -41,7 +41,7 @@ defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool
 defaults write com.apple.finder ShowStatusBar -bool true
 
 # Disable the sound effects on boot
-nvram SystemAudioVolume=" "
+sudo nvram SystemAudioVolume=" "
 
 # https://github.com/rxhanson/Rectangle/blob/main/TerminalCommands.md#cycle-thirds-on-repeated-center-half-commands
 defaults write com.knollsoft.Rectangle centerHalfCycles -int 1
@@ -55,9 +55,9 @@ defaults write -g CGFontRenderingFontSmoothingDisabled -bool YES
 defaults write -g NSAutomaticWindowAnimationsEnabled -bool false
 defaults write com.apple.dock expose-group-apps -bool true && killall Dock
 defaults write com.apple.spaces spans-displays -bool true && killall SystemUIServer
-mdutil -i off -a
+sudo mdutil -i off -a
 defaults write -g NSWindowShouldDragOnGesture -bool true
 
 
-defaults delete -g NSConvolutionOverride1 2>/dev/null
-defaults delete -g NSConvolutionOverride2 2>/dev/null
+defaults delete -g NSConvolutionOverride1 2>/dev/null || true
+defaults delete -g NSConvolutionOverride2 2>/dev/null || true
