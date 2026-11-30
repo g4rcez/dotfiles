@@ -49,6 +49,7 @@ cmd_status() {
         fzf --cycle "$@" -m --ansi --nth 2..,.. \
             --border=none --no-scrollbar \
             --preview-window 'down,75%,border-top,nowrap' \
+            --bind 'start,resize:transform:n=$((FZF_LINES - FZF_LIST_ROWS - 2)); [ $n -gt 0 ] && echo "change-preview-window($n)"' \
             --preview-label-pos 2 \
             --bind 'focus:transform-preview-label:printf " %s " {-1}' \
             --bind 'ctrl-d:preview-half-page-down' \

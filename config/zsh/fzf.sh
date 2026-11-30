@@ -2,18 +2,23 @@ export FZF_DEFAULT_COMMAND="fd --type f --strip-cwd-prefix"
 export FZF_ALT_C_COMMAND="bfs -color -mindepth 1 -exclude \( -name .git \) -type d -printf '%P\n' 2>/dev/null"
 export FZF_ALT_C_OPTS="--preview 'lsd --tree --depth=2 {}'"
 export FZF_CTRL_T_COMMAND="bfs -color -mindepth 1 -exclude \( -name .git \) -printf '%P\n' 2>/dev/null"
-export FORGIT_FZF_DEFAULT_OPTS="--ansi --exact --border --cycle --reverse --height '99%' --preview-window right,70%"
+export FORGIT_FZF_DEFAULT_OPTS="--ansi --exact --border --cycle --reverse --height '100%' --preview-window right,70%"
 export FZF_COMPLETION_TRIGGER="**"
+# Number of rows in the list of `pick status`. The preview gets the remaining height.
+export FZF_LIST_ROWS=3
 
 export FZF_DEFAULT_OPTS="--ansi
 --bind 'ctrl-/:toggle-preview'
+--bind 'ctrl-o:transform($DOTFILES/bin/rex-leaf-preview toggle {})'
+--bind 'focus:execute-silent($DOTFILES/bin/rex-leaf-preview show {})'
 --bind 'ctrl-f:preview-up'
 --bind 'ctrl-u:preview-down'
 --bind 'ctrl-y:execute-silent(printf {} | cut -f 2- | pbcopy)'
 --border
 $FZF_COLORS
---height 99%
+--height 100%
 --info=inline
+--cycle
 --layout=reverse
 --preview '$DOTFILES/bin/lessfilter.sh {}'
 --preview-window right,75%

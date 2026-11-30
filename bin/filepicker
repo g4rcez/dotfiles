@@ -78,7 +78,7 @@ source "$DOTFILES_DIR/config/zsh/fzf.sh"
 
 selected=$(fzf \
     --preview "$preview_command" \
-    --header 'ctrl-d: directories  ctrl-f: files  ctrl-r: refresh  enter/ctrl-y: copy path' \
+    --header 'ctrl-d: directories  ctrl-f: files  ctrl-r: refresh  enter/ctrl-y: copy path  ctrl-o: leaf' \
     --bind "start:reload($initial_command),ctrl-d:change-prompt(Directories> )+reload($directories_command),ctrl-f:change-prompt(Files> )+reload($files_command),ctrl-r:reload($refresh_command),ctrl-y:accept,enter:accept"
 ) || exit $?
 
