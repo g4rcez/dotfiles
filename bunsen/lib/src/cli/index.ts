@@ -8,6 +8,7 @@ import { applyCommand } from './commands/apply.ts'
 import { diffCommand } from './commands/diff.ts'
 import { profileCommand } from './commands/profile.ts'
 import { profilesCommand } from './commands/profiles.ts'
+import { configCommand } from './commands/config.ts'
 
 const program = new Command()
 
@@ -95,6 +96,15 @@ program
   .option('-c, --config <path>', 'Path to config file')
   .action((options) => {
     return profilesCommand(options)
+  })
+
+program
+  .command('config <name>')
+  .description('Move ~/.config/<name> into the dotfiles config folder and symlink it')
+  .option('-c, --config <path>', 'Path to config file')
+  .option('--dry-run', 'Preview changes without applying')
+  .action((name, options) => {
+    return configCommand(name, options)
   })
 
 try {

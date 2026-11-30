@@ -170,6 +170,7 @@ export const ProfileContextSchema = z.object({
 
 export const DotfilesConfigSchema = z
   .object({
+    config: z.string().optional(),
     hooks: HooksSchema.optional(),
     packages: PackageManagerConfigSchema.optional(),
     env: EnvConfigSchema.optional(),

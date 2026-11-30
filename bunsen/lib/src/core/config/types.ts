@@ -699,6 +699,8 @@ export interface ProfileContext {
  */
 export interface DotfilesConfig {
   // Base config (applies to all profiles)
+  /** Folder that receives the configs adopted by `dots config <name>` (base only) */
+  config?: string
   /** Symlink declarations */
   symlinks?: SymlinkConfig
   /** Environment variable management */
