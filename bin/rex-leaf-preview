@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Live leaf preview for fzf in Rex: a pane beside fzf that follows the focused file.
+# leaf is a full-screen program, so it cannot run inside fzf's --preview window.
+# Usage: rex-leaf-preview toggle ITEM   open or close the pane (fzf transform action)
+#        rex-leaf-preview show ITEM     show ITEM in the open pane (fzf focus event)
+#        rex-leaf-preview pane STATE FZF_PID   the program that runs in the pane
+set -u
+
+state="${TMPDIR:-/tmp}/rex-leaf-preview.${REX_BLOCK:-}"
+
+# Writes the absolute path of ITEM to the state file. Ignores items that are not files.
+show() {
+    local state=$1 file=${2/#\~\//$HOME/}
+    # FILE:LINE[:COL], as grep and rg print it.
+    if [[ ! -f $file && $file =~ ^(.+):[0-9]+(:[0-9]+)?[[:space:]]*$ ]]; then
+        file=${BASH_REMATCH[1]}
+        [[ -f $file ]] || file=${file%:*}
+    fi
+    [[ -f $file ]] || return 0
+    [[ $file == /* ]] || file=$PWD/$file
+    # Rename, so the pane never reads a partial path.
+    printf '%s\n' "$file" >"$state.tmp" && mv -f "$state.tmp" "$state"
+}
+
+fade_action=client.setting.interface.active_panes.fade
+
+# Rex dims the text of the unfocused leaf pane and has no per-pane option, so this changes
+# the app setting for all panes. STATE.fade holds the value to restore.
+keep_text_bright() {
+    local old
+    old=$(defaults read com.superlogical.rex Workspace.inactivePaneFadeMode 2>/dev/null) || return 0
+    # The stored names differ from the action values: text is content, styling is surface, none is off.
+    case $old in
+        both) ;;
+        text) old=content ;;
+        *) return 0 ;; # surface and off do not dim text.
+    esac
+    rex do "$fade_action" value=surface >/dev/null 2>&1 && printf '%s\n' "$old" >"$1.fade"
+}
+
+restore_fade() {
+    local old
+    read -r old 2>/dev/null <"$1.fade" || return 0
+    rex do "$fade_action" value="$old" >/dev/null 2>&1 && rm -f "$1.fade"
+}
+
+# Prints the fzf action that matches the new pane state.
+toggle() {
+    [[ -n ${REX_BLOCK:-} ]] || return 0
+    if [[ -e $state ]]; then
+        local block=""
+        read -r block <"$state.pane"
+        rm -f "$state"
+        restore_fade "$state"
+        # A pane that the user already closed fails here, and then a new one opens.
+        if rex block close "$block" >/dev/null 2>&1; then
+            rm -f "$state.pane"
+            echo show-preview
+            return 0
+        fi
+    fi
+    : >"$state"
+    show "$state" "$1"
+    keep_text_bright "$state"
+    local made block
+    # PPID is fzf: it starts this script through `$SHELL -c`, which execs a single command.
+    if made=$(rex split -b "$REX_BLOCK" --split=right --ratio 60 --focus=false --json -- \
+        "$(cd "$(dirname "$0")" && pwd)/rex-leaf-preview" pane "$state" "$PPID") &&
+        block=$(jq -er '.block_ids[0]' <<<"$made"); then
+        printf '%s\n' "$block" >"$state.pane"
+        echo hide-preview
+    else
+        restore_fade "$state"
+        rm -f "$state"
+    fi
+}
+
+pane() {
+    local fzf_pid=$2 file shown=""
+    # Global, because the EXIT trap runs after this function returns.
+    state=$1
+    leaf_pid=""
+    trap '[[ -n $leaf_pid ]] && kill "$leaf_pid" 2>/dev/null; restore_fade "$state"; rm -f "$state" "$state.pane" "$state.tmp"' EXIT
+    # fzf has no exit hook, so the pane watches its process.
+    while kill -0 "$fzf_pid" 2>/dev/null && [[ -e $state ]]; do
+        file=""
+        read -r file <"$state"
+        if [[ $file != "$shown" ]]; then
+            if [[ -n $leaf_pid ]]; then
+                kill "$leaf_pid" 2>/dev/null
+                wait "$leaf_pid" 2>/dev/null
+            fi
+            printf '\033c'
+            shown=$file
+            leaf_pid=""
+            if [[ -n $file ]]; then
+                # A background job reads /dev/null unless stdin is redirected.
+                leaf "$file" <&0 &
+                leaf_pid=$!
+            fi
+        elif [[ -n $leaf_pid ]] && ! kill -0 "$leaf_pid" 2>/dev/null; then
+            # q reopens the file. A failure waits for the next file.
+            if wait "$leaf_pid"; then shown=""; else printf '\nleaf cannot open %s\n' "$file"; fi
+            leaf_pid=""
+        fi
+        # shortcut: polling, which also limits restarts during fast scrolls. Use a file watcher if it lags.
+        sleep 0.2
+    done
+}
+
+case "${1:-}" in
+    toggle) toggle "${2:-}" ;;
+    show) if [[ -e $state ]]; then show "$state" "${2:-}"; fi ;;
+    pane) pane "$2" "$3" ;;
+    *)
+        echo "Usage: ${0##*/} toggle|show ITEM" >&2
+        exit 2
+        ;;
+esac

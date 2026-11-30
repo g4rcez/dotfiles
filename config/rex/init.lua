@@ -1,17 +1,18 @@
 -- Ported from dotfiles/config/tmux/tmux.conf. Prefix is Ctrl-p, as in tmux.
 local PREFIX = "ctrl+p>"
 local CMD = "cmd+"
+local HOME = os.getenv("HOME")
 local BIN = os.getenv("HOME") .. "/dotfiles/bin/"
 
-local dir = debug.getinfo(1, "S").source:gsub("^@", ""):gsub("init%.lua$", "")
-local theme = dofile(dir .. "theme.lua")
-local cwd_of = dofile(dir .. "extensions/cwd.lua")
+local DIR = debug.getinfo(1, "S").source:gsub("^@", ""):gsub("init%.lua$", "")
+local theme = dofile(DIR .. "theme.lua")
+local cwd_of = dofile(DIR .. "extensions/cwd.lua")
 -- Persistent floating shell. Hiding detaches the block, so it keeps running.
 -- The sh loop restarts zsh on `exit` or Ctrl-d, so the pane never closes.
 local FLOAT_LABEL = "floating-shell"
 local FLOAT_BOUNDS = { 0.05, 0.05, 0.9, 0.9 }
 
-dofile(dir .. "extensions/theme.lua")
+dofile(DIR .. "extensions/theme.lua")
 
 -- Theme every terminal in the session. extensions/theme.lua also runs it for each new block.
 rex.action {
@@ -23,6 +24,10 @@ rex.action {
         for _, b in ipairs(list.blocks) do theme.apply(b.block_id) end
     end,
 }
+
+local function ext(path)
+    return debug.getinfo(1, "S").source:gsub("^@", ""):gsub("init%.lua$", path)
+end
 
 -- Floating terminal running a command, like tmux display-popup.
 local function popup(name, title, argv)
@@ -171,29 +176,30 @@ popup("filepicker", "Pick File Path", { BIN .. "filepicker", "--agent-mode" })
 popup("fzf_session", "Pick Session or Directory", { BIN .. "rex-fzf-session" })
 popup("skillspicker", "Pick Skill Path", { BIN .. "skillspicker", "--agent-mode" })
 
+
 -- Open a URL from the current tab's output
-dofile(debug.getinfo(1, "S").source:gsub("^@", ""):gsub("init%.lua$", "extensions/rexurl.lua"))
+dofile(ext("extensions/rexurl.lua"))
 
 -- Prompt for a file path and open it
-dofile(debug.getinfo(1, "S").source:gsub("^@", ""):gsub("init%.lua$", "extensions/openpath.lua"))
+dofile(ext("extensions/openpath.lua"))
 
 -- App mode: Option+p, then n/c/g opens nvim, claude or lazygit in a new tab
-dofile(debug.getinfo(1, "S").source:gsub("^@", ""):gsub("init%.lua$", "extensions/apps.lua"))
+dofile(ext("extensions/apps.lua"))
 
 -- Notify when a coding agent is blocked, done or failed in a pane that is not focused
-dofile(debug.getinfo(1, "S").source:gsub("^@", ""):gsub("init%.lua$", "extensions/agents.lua"))
+dofile(ext("extensions/agents.lua"))
 
 -- Open the focused pane's git repo as a session
-dofile(debug.getinfo(1, "S").source:gsub("^@", ""):gsub("init%.lua$", "extensions/project.lua"))
+dofile(ext("extensions/project.lua"))
 
 -- Cockpit tab: fixed session sidebar and git panel around one main terminal
-dofile(debug.getinfo(1, "S").source:gsub("^@", ""):gsub("init%.lua$", "extensions/cockpit.lua"))
+dofile(ext("extensions/cockpit.lua"))
 
 -- Number tabs ("1: name"). Starts a background watcher, because handlers cannot run from init.lua.
-dofile(debug.getinfo(1, "S").source:gsub("^@", ""):gsub("init%.lua$", "extensions/numbers.lua"))
+dofile(ext("extensions/numbers.lua"))
 
 -- Name tabs after the running program
-dofile(debug.getinfo(1, "S").source:gsub("^@", ""):gsub("init%.lua$", "extensions/window.lua"))
+dofile(ext("extensions/window.lua"))
 
 for i = 1, 9 do
     bind.prefix(tostring(i), "client.tab.goto", { index = i })
@@ -232,7 +238,7 @@ rex.bind("alt+down", "pane.focus", { direction = "down" })
 --   panes:  a big number over each pane, a digit focuses it, like tmux display-panes (prefix + q)
 --   scroll: scroll mode. K/J scroll a page, Esc leaves. Also scrolls claude.
 -- Source and options: ~/Documents/g4rcez/tyrannosaur. After a change in the Rust code: cargo build --release
-dofile(os.getenv("HOME") .. "/Documents/g4rcez/tyrannosaur/tyrannosaur.lua") {
+dofile(HOME .. "/Documents/g4rcez/tyrannosaur/tyrannosaur.lua") {
     flash = { hints = PREFIX .. "y", flash = PREFIX .. "/" },
     panes = { keys = PREFIX .. "q" },
     scroll = { keys = { PREFIX .. "s", CMD .. "s" } },
@@ -285,6 +291,6 @@ bind.cmd("e", "filepicker")
 -- >>> leaf >>>
 -- Managed by `leaf rex install`; `leaf rex uninstall` removes it.
 -- plugin: 8468371fdc7c964f
-dofile("/Users/garcez/.config/rex/plugins/leaf/init.lua").setup({ bin = { "/opt/homebrew/bin/leaf" } })
+dofile(HOME .. "/dotfiles/config/rex/plugins/leaf/init.lua").setup({ bin = { "/opt/homebrew/bin/leaf" } })
 -- open: idle dither simulator
 -- <<< leaf <<<

@@ -43,5 +43,11 @@ rex.on("terminal.program_status_changed", function(ctx, ev)
   if watched then return end
 
   local what = ({ blocked = "needs you", done = "finished", error = "failed" })[rec.state]
-  rex.exec({ NOTIFY_BIN, (rec.effective_app or rec.app or "agent") .. " · " .. (label or "rex"), rec.msg or what })
+  local argv = { NOTIFY_BIN, (rec.effective_app or rec.app or "agent") .. " · " .. (label or "rex"), rec.msg or what }
+  -- The ids make the notification clickable: it jumps back to this pane.
+  local info = rex.session.describe_block{ session_id = ctx.session_id, block_id = ctx.block_id }
+  if info and info.block.window_id then
+    for _, id in ipairs{ ctx.session_id, info.block.window_id, ctx.block_id } do argv[#argv + 1] = id end
+  end
+  rex.exec(argv)
 end)
