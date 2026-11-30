@@ -26,7 +26,7 @@ chmod +x "$stub_dir/mise" "$stub_dir/curl"
 
 run_install() {
     local home="$1"
-    HOME="$home" PATH="$stub_dir:/usr/bin:/bin:/usr/sbin:/sbin" "$installer"
+    HOME="$home" PATH="$stub_dir:/usr/bin:/bin:/usr/sbin:/sbin" "$installer" --minimal
 }
 
 missing_home="$tmp_dir/missing"
@@ -71,5 +71,62 @@ if run_install "$broken_home" >"$tmp_dir/broken-output" 2>&1; then
 fi
 [[ -L "$broken_home/.zshrc" ]] || fail 'broken symlink was removed'
 [[ "$(readlink "$broken_home/.zshrc")" == "$broken_before" ]] || fail 'broken symlink changed'
+
+outside_home="$tmp_dir/outside"
+mkdir -p "$outside_home"
+if HOME="$outside_home" PATH="$stub_dir:/usr/bin:/bin:/usr/sbin:/sbin" "$installer" >"$tmp_dir/outside-output" 2>&1; then
+    fail 'full install outside ~/dotfiles was accepted'
+fi
+grep -q 'clone the repository to' "$tmp_dir/outside-output" || fail 'location error was not clear'
+[[ ! -e "$outside_home/.zshrc" ]] || fail 'rejected install changed HOME'
+
+# Remote run: the script text is passed to bash, as in `bash -c "$(curl ...)"`.
+remote_stub_dir="$tmp_dir/remote-bin"
+mkdir -p "$remote_stub_dir"
+cat >"$remote_stub_dir/git" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$HOME/git-calls"
+ln -s "$FAKE_REMOTE" "$3"
+EOF
+cat >"$remote_stub_dir/xcode-select" <<'EOF'
+#!/usr/bin/env bash
+exit "${XCODE_SELECT_STATUS:-0}"
+EOF
+cat >"$remote_stub_dir/uname" <<'EOF'
+#!/usr/bin/env bash
+printf 'Darwin\n'
+EOF
+chmod +x "$remote_stub_dir/git" "$remote_stub_dir/xcode-select" "$remote_stub_dir/uname"
+
+run_remote_install() {
+    local home="$1"
+    (cd "$home" && HOME="$home" FAKE_REMOTE="$repo_root" PATH="$remote_stub_dir:$stub_dir:/usr/bin:/bin:/usr/sbin:/sbin" \
+        /bin/bash -c "$(<"$installer")" install --minimal)
+}
+
+remote_home="$tmp_dir/remote"
+mkdir -p "$remote_home"
+run_remote_install "$remote_home"
+[[ "$(<"$remote_home/git-calls")" == "clone https://github.com/g4rcez/dotfiles $remote_home/dotfiles" ]] || fail 'remote install did not clone into ~/dotfiles'
+[[ "$remote_home/.zshrc" -ef "$repo_root/config/zsh/zshrc" ]] || fail 'remote install did not run the cloned installer'
+
+rm "$remote_home/git-calls"
+run_remote_install "$remote_home"
+[[ ! -e "$remote_home/git-calls" ]] || fail 'existing checkout was cloned again'
+
+foreign_home="$tmp_dir/foreign"
+mkdir -p "$foreign_home/dotfiles"
+if run_remote_install "$foreign_home" >"$tmp_dir/foreign-output" 2>&1; then
+    fail 'foreign ~/dotfiles was accepted'
+fi
+grep -q 'is not this repository' "$tmp_dir/foreign-output" || fail 'foreign directory error was not clear'
+[[ ! -e "$foreign_home/.zshrc" ]] || fail 'foreign directory run changed HOME'
+
+no_tools_home="$tmp_dir/no-tools"
+mkdir -p "$no_tools_home"
+if XCODE_SELECT_STATUS=2 run_remote_install "$no_tools_home" >"$tmp_dir/no-tools-output" 2>&1; then
+    fail 'failed Homebrew download was ignored'
+fi
+[[ ! -e "$no_tools_home/git-calls" ]] || fail 'cloned after a failed Homebrew download'
 
 printf 'install tests passed\n'

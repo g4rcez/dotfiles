@@ -8,11 +8,51 @@
 #### ╚═════╝  ╚═════╝    ╚═╝   ╚═╝     ╚═╝╚══════╝╚══════╝╚══════╝
 ########################################################################################################################
 set -euo pipefail
+
+function install_homebrew() {
+    local installer
+    installer="$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    /bin/bash -c "$installer"
+}
+
+# Run from a URL, without a checkout: get the repository, then run its installer.
+if [[ -z "${BASH_SOURCE[0]:-}" || ! -f "$(dirname -- "${BASH_SOURCE[0]}")/bin/lib/dotfiles-shell.sh" ]]; then
+    checkout="$HOME/dotfiles"
+    if [[ ! -e "$checkout" ]]; then
+        # A Mac without the Command Line Tools has no usable git. The Homebrew installer adds them.
+        if [[ "$(uname -s)" == Darwin ]] && ! xcode-select -p >/dev/null 2>&1; then
+            install_homebrew
+        fi
+        git clone https://github.com/g4rcez/dotfiles "$checkout"
+    fi
+    if [[ ! -f "$checkout/bin/lib/dotfiles-shell.sh" ]]; then
+        printf 'install: %s exists and is not this repository\n' "$checkout" >&2
+        exit 1
+    fi
+    unset DOTFILES_DIR DOTFILES
+    exec /bin/bash "$checkout/install" "$@"
+fi
+
 INSTALL_DIR="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 export DOTFILES_DIR="${DOTFILES_DIR:-$INSTALL_DIR}"
 source "$DOTFILES_DIR/bin/lib/dotfiles-shell.sh"
-HOME_CONFIG_DIR="$HOME/.config"
-DOTFILES_CONFIG_DIR="$DOTFILES_DIR/config"
+
+MODE=full
+case "${1:-}" in
+    '') ;;
+    --minimal) MODE=minimal ;;
+    *)
+        printf 'usage: install [--minimal]\n' >&2
+        exit 2
+        ;;
+esac
+
+# dotfiles.config.ts and the mise node postinstall expect this location.
+if [[ "$MODE" == full && ! "$DOTFILES_DIR" -ef "$HOME/dotfiles" ]]; then
+    printf 'install: clone the repository to %s/dotfiles, or use --minimal\n' "$HOME" >&2
+    exit 1
+fi
+
 mkdir -p "$HOME/tools"
 mkdir -p "$HOME/.tmp"
 mkdir -p "$HOME/.config"
@@ -27,20 +67,116 @@ else
     ln -s "$zshrc_source" "$zshrc_destination"
 fi
 
+step() { printf '\n==> %s\n' "$*"; }
+is_macos() { [[ "$(uname -s)" == Darwin ]]; }
+
 ########################################################################################################################
-##### mise config
-function installmise() {
-    curl https://mise.run | sh
-    ~/.local/bin/mise activate
-
-    ~/.local/bin/mise install bun@latest
-    ~/.local/bin/mise use bun@latest
-
-    ~/.local/bin/mise install node@latest
-    ~/.local/bin/mise use node@latest
-
-    ~/.local/bin/mise doctor
+##### homebrew
+function install_brew() {
+    step 'Homebrew packages'
+    if ! command -v brew >/dev/null 2>&1; then
+        if [[ ! -x /opt/homebrew/bin/brew && ! -x /usr/local/bin/brew ]]; then
+            install_homebrew
+        fi
+        if [[ -x /opt/homebrew/bin/brew ]]; then
+            eval "$(/opt/homebrew/bin/brew shellenv)"
+        else
+            eval "$(/usr/local/bin/brew shellenv)"
+        fi
+    fi
+    brew bundle --file="$DOTFILES_DIR/Brewfile"
 }
-if ! command -v mise >/dev/null 2>&1; then
-    installmise
+
+########################################################################################################################
+##### mise
+function install_mise() {
+    if ! command -v mise >/dev/null 2>&1 && [[ ! -x "$HOME/.local/bin/mise" ]]; then
+        step 'mise'
+        curl https://mise.run | sh
+    fi
+}
+
+function install_tools() {
+    step 'mise tools'
+    local mise_bin mise_env
+    mise_bin="$(command -v mise || printf '%s' "$HOME/.local/bin/mise")"
+    export MISE_GLOBAL_CONFIG_FILE="$DOTFILES_DIR/config/mise/config.toml"
+    # -C "$HOME" keeps the repository .tool-versions out of the resolution.
+    "$mise_bin" -C "$HOME" install
+    mise_env="$("$mise_bin" -C "$HOME" env -s bash)"
+    eval "$mise_env"
+}
+
+########################################################################################################################
+##### dotfiles
+function deploy_dotfiles() {
+    step 'JavaScript dependencies'
+    (cd "$DOTFILES_DIR" && bun install --frozen-lockfile)
+
+    step 'dots apply'
+    (
+        cd "$DOTFILES_DIR"
+        bin/dots validate
+        if is_macos; then
+            bin/dots apply --profile osx
+        else
+            bin/dots apply
+        fi
+    )
+}
+
+function install_claude_settings() {
+    step 'Claude Code settings'
+    local destination="$HOME/.claude/settings.json"
+    if [[ -e "$destination" || -L "$destination" ]]; then
+        printf 'keeping existing %s\n' "$destination"
+        return 0
+    fi
+    # A copy, not a link: Claude Code rewrites this file.
+    mkdir -p "$HOME/.claude"
+    cp "$DOTFILES_DIR/config/claude/settings.json" "$destination"
+}
+
+########################################################################################################################
+##### run
+install_mise
+if [[ "$MODE" == minimal ]]; then
+    exit 0
 fi
+
+# Homebrew goes first: it provides gnupg (mise gpg_verify) and Neovim dependencies.
+if is_macos; then
+    install_brew
+fi
+install_tools
+deploy_dotfiles
+
+step 'znap'
+zsh "$DOTFILES_DIR/bin/zshx" install
+
+step 'git hooks'
+git -C "$DOTFILES_DIR" config core.hooksPath .githooks
+
+step 'Neovim plugins'
+nvim --headless '+Lazy! restore' +qa
+
+install_claude_settings
+
+if is_macos; then
+    step 'Open in Neovim.app'
+    "$DOTFILES_DIR/bin/install-open-in-neovim"
+
+    step 'macOS defaults (asks for sudo)'
+    sudo -v
+    bash "$DOTFILES_DIR/bin/setup-osx"
+fi
+
+cat <<'EOF'
+
+Done. Manual steps:
+  - Install Rex (terminal and multiplexer).
+  - Install Claude Code.
+  - Run: gh auth login
+  - Create the SSH key ~/.ssh/id_ed25519 (git signs commits with it).
+  - Restart the shell. Log out to apply all macOS defaults.
+EOF
