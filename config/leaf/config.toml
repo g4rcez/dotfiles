@@ -1,0 +1,7 @@
+[reader]
+max_width = 120
+colorful_markdown = true
+hide_link_urls = true
+
+[simulator]
+enabled = true

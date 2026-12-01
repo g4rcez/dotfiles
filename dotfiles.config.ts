@@ -23,6 +23,8 @@ export default defineConfig({
         },
     },
     symlinks: {
+        "~/.config/leaf": "~/dotfiles/config/leaf",
+        "~/.config/htop": "~/dotfiles/config/htop",
         "~/.config/fd": file("config/fd"),
         "~/.config/bat": file("config/bat"),
         "~/.config/lsd": file("config/lsd"),
