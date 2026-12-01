@@ -3,7 +3,6 @@ wm.shortcuts()
 -- Constants -----------------------------------------------------------------------------------------------
 local TERM = "/Applications/Alacritty.app/Contents/MacOS/alacritty"
 local BROWSER = "Helium"
-local ACCENT = "#62ccaa"
 local SCRATCHPAD = "term"
 
 local monitor = wm.query("monitor") or {}
@@ -82,7 +81,7 @@ wm.config {
     animations = {
         fps = 240,
         enabled = true,                                    -- master switch: every animation is off
-        windows = { enabled = true },                      -- a window that opens, closes or resizes
+        windows = { enabled = true, native = true },       -- each app draws its own moves, as smooth as macOS
         special = { enabled = true, style = "slide" },     -- the scratchpad toggle
         workspaces = { enabled = false, style = "slide" }, -- "slide" slides the windows in when you switch workspace
         overlays = { enabled = true, duration = 0.2 },     -- fades of the switcher, the overview and the cheatsheet
@@ -141,21 +140,23 @@ wm.config {
     prefix = {
         label = {
             position = on_lg and "bottom-center" or "bottom-right",
-            background = "#0a0c0d", -- opaque, so the contrast does not depend on the desktop
-            foreground = "#ffffff",
-            accent = ACCENT,
+            -- The theme (`wm theme pick`) gives these colors; uncomment to fix them yourself.
+            -- background = "#0a0c0d", -- opaque, so the contrast does not depend on the desktop
+            -- foreground = "#ffffff",
+            -- accent = ACCENT,
         },
     },
     hints = {
-        background = ACCENT,
-        text = "#052018",                       -- dark ink on the accent
-        focus = "#a6ebd3",                      -- lighter mint: the focused label differs from the others
+        -- The theme gives these colors; uncomment to fix them yourself.
+        -- background = ACCENT,
+        -- text = "#052018",                       -- dark ink on the accent
+        -- focus = "#a6ebd3",                      -- lighter mint: the focused label differs from the others
         letters = "asdfghjklqwertyuiopzxcvbnm", -- labels use these letters in this order (4 to 26 different ones); shorter = easier to reach
         scroll_step = 60,                       -- points that h j k l scroll in `scroll` mode
         scroll_dash_factor = 5,                 -- what Shift multiplies the step by
     },
     -- The overview: the screen goes dark and the workspaces are small screens in one column.
-    overview = { zoom = 0.5, gap = 48, backdrop = "#0f0f14db" },
+    overview = { zoom = 0.5, gap = 48 }, -- backdrop = "#0f0f14db" would fix the color that the theme gives
     switcher = { max_scale = 0.75, thumbnails = true },
     border = { enabled = false },
 }
@@ -430,3 +431,6 @@ wm.mode("vim", {
     l = { remap = "right", description = "Right arrow" },
     w = { remap = "alt-right", description = "Word right" },
 })
+
+-- A wm without `wm.bar` skips the bar.
+if wm.bar then require("bar") end
