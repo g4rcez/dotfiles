@@ -1,4 +1,5 @@
 {
+  "terminal.integrated.enableImages": true,
   "editor.minimap.autohide": "mouseover",
   "window.nativeTabs": true,
   "html-css-class-completion.JavaScriptLanguages": [
