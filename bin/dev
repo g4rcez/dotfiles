@@ -12,7 +12,7 @@ COMMANDS=(
     'ls-colors:regenerate config/zsh/ls.sh from the vivid theme'
     'flush-dns:flush the macOS DNS cache'
     'karabiner-reset:restart the Karabiner agent'
-    'secret-uuid:encrypt a value with openssl, then base64'
+    'gen-secret:encrypt a value with openssl, then base64'
     'clear-nvim:delete the nvim cache, share and state directories'
     'fn-history:show how one function changed (function name, then file)'
     'hotspots:list the files that change most often (accepts git log options)'
@@ -96,7 +96,7 @@ cmd_clear_nvim() {
     rm -rf "$HOME/.local/state/nvim"
 }
 
-cmd_secret_uuid() {
+cmd_gen_secret() {
     echo -n "$1" | openssl enc -e -aes-256-cbc -a -salt | base64
 }
 
