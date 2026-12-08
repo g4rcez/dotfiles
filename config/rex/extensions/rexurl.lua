@@ -1,6 +1,6 @@
 -- Copy a URL or an existing file/directory path from the current tab's terminal output.
 -- Idea from shaheislam/rex-opener.
--- Rex has no native picker API, so any match opens fzf (no preview) in a floating layer.
+-- The matches are listed in Rex's own prompt (rex.ui.pick), which needs control API revision 17.
 local TERMINAL = "com.superlogical.terminal"
 
 local function trim_url(url)
@@ -140,37 +140,37 @@ end
 
 -- mode "copy" puts the text on the clipboard; mode "open" hands the resolved target to macOS `open`.
 local function pick(ctx, mode)
-    if not ctx.block_id then error("rexurl: no focused pane", 0) end
-    local items = tab_items(ctx)
-    if #items == 0 then
-      rex.log("info", "rexurl: no URL or path in the current tab")
-      return
-    end
-    local path = os.tmpname()
-    local f = assert(io.open(path, "w"))
-    for _, it in ipairs(items) do f:write(it.display, "\t", it.target, "\n") end
-    f:close()
+  if not ctx.block_id then error("rexurl: no focused pane", 0) end
+  local items = tab_items(ctx)
+  if #items == 0 then
+    rex.log("info", "rexurl: no URL or path in the current tab")
+    return
+  end
 
-    -- Same fzf look as the shell: fzf.sh sets FZF_DEFAULT_OPTS and needs FZF_COLORS from utils.sh.
-    local dotfiles = os.getenv("DOTFILES") or (os.getenv("HOME") .. "/dotfiles")
-    local script = [[trap 'rm -f "$1"' EXIT; DOTFILES=$2; source "$2/config/zsh/utils.sh"; source "$2/config/zsh/fzf.sh"; ]]
-      .. [[sel=$(fzf --prompt="$3> " --delimiter=$'\t' --with-nth=1 --no-preview --preview-window=hidden < "$1") || exit 0; ]]
-      .. [[if test "$3" = open; then open "${sel#*$'\t'}"; else printf %s "${sel%%$'\t'*}" | pbcopy; fi]]
-    local _, err = rex.session.new_layer{
-      bounds = { 0.1, 0.15, 0.8, 0.7 },
-      focus = true,
-      layout = rex.layout.block{
-        flavor = "com.superlogical.terminal.shell",
-        options = {
-          command = { "zsh", "-c", script, "rexurl", path, dotfiles, mode },
-          exit = { on_completion = true },
-        },
-      },
-    }
-    if err ~= nil then
-      os.remove(path)
-      error(err, 0)
-    end
+  local rows = {}
+  -- The prompt takes at most 2000 items. The newest come first.
+  for i = 1, math.min(#items, 2000) do rows[i] = { id = tostring(i), title = items[i].display } end
+  -- Not inside pcall: Rex cannot ask from there.
+  local id, why, detail = rex.ui.pick{
+    title = mode == "open" and "Open URL or path" or "Copy URL or path",
+    items = rows,
+  }
+  if id == nil then
+    if why == "cancelled" or why == "timeout" then return end
+    error("rexurl: " .. tostring(detail or why), 0)
+  end
+
+  local item = items[tonumber(id)]
+  local result, err
+  if mode == "open" then
+    result, err = rex.exec({ "/usr/bin/open", item.target })
+  else
+    -- Without a UTF-8 locale, pbcopy garbles non-ASCII text.
+    result, err = rex.exec({ "/usr/bin/pbcopy" }, { stdin = item.display, env = { LC_CTYPE = "UTF-8" } })
+  end
+  if not result or not result.ok then
+    error("rexurl: " .. tostring(err or (result and result.stderr)), 0)
+  end
 end
 
 rex.action{

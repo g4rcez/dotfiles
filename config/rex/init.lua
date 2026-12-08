@@ -291,6 +291,6 @@ bind.cmd("e", "filepicker")
 -- >>> leaf >>>
 -- Managed by `leaf rex install`; `leaf rex uninstall` removes it.
 -- plugin: 8468371fdc7c964f
-dofile(HOME .. "/dotfiles/config/rex/plugins/leaf/init.lua").setup({ bin = { "/opt/homebrew/bin/leaf" } })
+dofile(HOME .. "/dotfiles/config/rex/plugins/leaf/init.lua").setup({ bin = { HOME .. "/.local/bin/leaf" } })
 -- open: idle dither simulator
 -- <<< leaf <<<
