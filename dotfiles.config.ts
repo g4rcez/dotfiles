@@ -46,6 +46,7 @@ export default defineConfig({
         "~/.config/rex": file("config/rex"),
         "~/.config/wm": file("config/wm"),
         "~/.claude/AGENTS.md": file("config/claude/AGENTS.md"),
+        "~/.claude/statusline.sh": file("config/claude/statusline.sh"),
         "~/.config/workmux": file("config/workmux"),
         "~/.gitconfig": file("config/git/gitconfig"),
         "~/.ideavimrc": file("config/idea/.ideavimrc"),

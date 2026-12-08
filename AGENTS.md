@@ -69,7 +69,7 @@ This repo contains shell config, Neovim config, Rex terminal config (tmux/zellij
 
 - Dotfiles worktrees break live testing: `~/.config/nvim`, `~/.config/mise`, etc. are symlinks into the master checkout. Neovim and mise follow the symlink to the main tree, not the worktree. Work on the active branch directly for dotfiles changes.
 - bunsen deployment: symlinks are declared in `dotfiles.config.ts` (`@g4rcez/bunsen`). When adding `config/<tool>/`, check `dotfiles.config.ts` for a needed entry — missing entries mean the config never reaches `~/.config/`.
-- `config/claude/AGENTS.md` is the single global instruction file and is linked to `~/.claude/AGENTS.md` in `dotfiles.config.ts`. Do not create `~/.claude/CLAUDE.md`: Claude Code loads both files, so a copy doubles the context cost. `~/.claude/settings.json` is not tracked; its hook paths are hardcoded absolute paths.
+- `config/claude/AGENTS.md` is the single global instruction file and is linked to `~/.claude/AGENTS.md` in `dotfiles.config.ts`. Do not create `~/.claude/CLAUDE.md`: Claude Code loads both files, so a copy doubles the context cost. `~/.claude/settings.json` is a merged copy. Change it on a machine, run `config/claude/export.sh` (it rewrites home paths to `$HOME` and refuses personal data), commit, then `config/claude/install.sh` on the other machines (it asks before each settings key and each third-party install). New skills go in `config/claude/skills.tsv` with their upstream source. Never commit a skill folder that has an upstream; a skill with no upstream lives in `config/claude/skills/<name>/` as kind `repo`.
 - Mise tool versions must be pinned explicitly (e.g. `"pipx:neovim-remote" = "2.5.1"`), never `"latest"`.
 
 ## Claude Code Hooks

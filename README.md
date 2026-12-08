@@ -76,7 +76,7 @@ From an existing checkout, run `bash install`.
 4. Installs the tool versions pinned in `config/mise/config.toml`.
 5. Runs `bun install --frozen-lockfile`, `dots validate`, and `dots apply` (profile `osx` on macOS). `dots apply` renames a conflicting destination to `<name>.backup.<timestamp>`.
 6. Installs znap, enables the `.githooks` secret scan, and restores the Neovim plugins.
-7. Copies `config/claude/settings.json` to `~/.claude/settings.json` if that file is missing.
+7. Runs [`config/claude/install.sh`](config/claude/install.sh): shows a diff and asks before it merges each Claude Code settings key, links `AGENTS.md` and the statusline, and asks before it installs plugins, the ai-memory MCP server, or third-party skills (`--yes` accepts all).
 8. On macOS, builds `Open in Neovim.app` and runs `bin/setup-osx`. This uses `sudo` to change system settings: it enables the firewall and disables Spotlight indexing.
 
 Use `bash install --minimal` to only create the directories, link `~/.zshrc`, and bootstrap mise.
@@ -102,7 +102,7 @@ If the repository is not at `~/dotfiles`, only `--minimal` works. The `file()` h
 
 Review the output of `dots diff` before every `apply`. Use `dots status` to inspect the current deployment.
 
-`~/.claude/settings.json` is not tracked. `install` copies the template `config/claude/settings.json` when that file is missing. Do not create `~/.claude/CLAUDE.md`: Claude Code loads it together with `AGENTS.md`, so a copy doubles the context cost.
+`~/.claude/settings.json` is a merged copy, because Claude Code rewrites it. Edit it on a machine, run `config/claude/export.sh` to refresh the repo (home paths become `$HOME`), commit, then run `config/claude/install.sh` on the other machine. Do not create `~/.claude/CLAUDE.md`: Claude Code loads it together with `AGENTS.md`, so a copy doubles the context cost.
 
 ## Shell
 
@@ -149,7 +149,7 @@ Ghostty, WezTerm, Kitty, and Alacritty configurations are kept for other environ
 tmux and Zellij are legacy. The shell loads Zellij only when it is installed and tmux is not active.
 [`agentmux/README.md`](agentmux/README.md) documents the tmux-native dashboard and its `gh.runs` view. Pi reports lifecycle state through [`config/pi/extensions/agentmux-status.ts`](config/pi/extensions/agentmux-status.ts); the extension is a no-op outside tmux. Under Rex, agents report state with the program status protocol, and `agents.lua` turns it into notifications.
 
-Claude Code uses one global instruction file, [`config/claude/AGENTS.md`](config/claude/AGENTS.md), linked to `~/.claude/AGENTS.md`. Its hooks are in [`config/claude/hooks/`](config/claude/hooks/); the repository rules are in [`AGENTS.md`](AGENTS.md).
+Claude Code uses one global instruction file, [`config/claude/AGENTS.md`](config/claude/AGENTS.md), linked to `~/.claude/AGENTS.md`. The whole harness (settings, statusline, plugins, skills manifest, ai-memory MCP) is described in [`config/claude/README.md`](config/claude/README.md). Its hooks are in [`config/claude/hooks/`](config/claude/hooks/); the repository rules are in [`AGENTS.md`](AGENTS.md).
 
 ## Editor and runtime setup
 

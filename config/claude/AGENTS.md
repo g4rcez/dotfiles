@@ -14,6 +14,11 @@ Repository and local instructions take precedence over this file.
 - Grow the system in working layers. Keep modules focused.
 - Finish the task. If the goal is not met, iterate until it is.
 
+## Verification
+
+- For a UI change (web, mobile layout, Rex overlay, wm window behavior), passing tests is not enough. Check the result visually before you report done: a browser (Playwright MCP) for web, a 390x844 viewport for iPhone, sheet, and modal changes, a scratch Rex session for overlays.
+- If you cannot check it visually, say exactly what you did not check and give a one-line manual test step.
+
 ## Communication
 
 - Lead with the recommendation. Be concise, direct, and explicit. No fluff or marketing language.
@@ -37,6 +42,14 @@ Repository and local instructions take precedence over this file.
 - Do not commit, create pull requests, rewrite history, or force-push.
 - Never use `git add -A`, `git add .`, `git reset --hard`, `git checkout .`, `git clean -fd`, `git stash`, or `git commit --no-verify`.
 - Stage only requested paths. Use a worktree only when requested.
+
+## Releases and CI
+
+These rules apply when the user asks you to ship, release, or fix CI.
+
+- Before you diagnose a CI failure, check that the jobs ran at all: a GitHub billing lock (`gh api /user` or the failed job log), runner availability, branch protection. If the account is locked, say so at once. A queued rerun does not mean the lock is gone.
+- Some `main` branches are protected (enforce_admins and required checks). Never push to `main`; open a pull request.
+- Release flow (wm, rexflash, and similar): bump the version, tag, publish the GitHub release, update the Homebrew tap formula `url` and `sha256`, then run `brew upgrade` and smoke-test the binary. Run the build before tests that read built output.
 
 ## Workflow
 
@@ -79,7 +92,6 @@ Do not write slop tests. These rules apply when you write or change tests.
 - **User's point of view.** Assert what the user observes (outputs, responses, visible UI).
 - **No logic in tests.** No loops, conditionals, or computed expectations that mirror the implementation. Use literal inputs and literal expected values.
 - **Find gaps** with mutation and property-based tests.
-- **UI:** use Playwright MCP to test real user flows.
 - **Diagnostics:** run the project's type checker or linter after multi-file changes. If a tool or runtime is unavailable, state the limitation.
 - Separate current findings from unrelated issues. Do not claim checks you did not run.
 
@@ -88,6 +100,23 @@ Do not write slop tests. These rules apply when you write or change tests.
 - Use one evidence path per question. Batch independent calls.
 - Read only the file ranges you need. Search for text before reading whole files.
 - Re-read a file after a failed, partial, or stale edit.
+- When you spawn an Explore subagent, pass `model: "sonnet"`. It only searches and reads.
+- Run one heavy process at a time.
+- Verify a subagent's bug claim in the code before you report it. Agents over-report.
+- Run tests with `timeout`. Some runners never exit.
+- Read the `package.json` scripts before you run a formatter. Format only the files you changed.
+
+## Rules from real projects
+
+- **Public repository:** never commit absolute home paths, real emails, phone numbers, tokens, `.env` files, or agent run output. Use fake fixture values. Before a commit, run `git grep -nE '/Users/|/home/[a-z]+'` on the staged paths; the result must be empty.
+- **Tooling config:** when a tool accepts a TypeScript config (linter, formatter, bundler), use it instead of JSON or plain JS.
+- **Identifiers:** UUID v7, never v4 or `randomUUID`.
+- **Types and columns:** new types, columns, and props use string enums, not boolean flags.
+- **React:** do not define a component, or a helper that returns JSX, inside another component or hook. Extract it to the top level.
+- **Schema:** a schema change ships with its generated and applied migration. Redesign any migration that can lose data. No permanent database triggers or functions; ongoing logic lives in application code.
+- **Settings:** environment variables carry host-level configuration only. Per-user and per-workspace settings live in the application's typed settings store.
+- **Shared working tree:** other processes can edit the same files. Stage only your own hunks. Before an experiment on a file with uncommitted work, save a copy; never `git checkout` it.
+- **Product text:** UI and docs describe a real product. No "Beta", "experimental", or "not verified" labels; test the feature instead.
 
 ## Final response after code work
 

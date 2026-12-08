@@ -126,15 +126,9 @@ function deploy_dotfiles() {
 }
 
 function install_claude_settings() {
-    step 'Claude Code settings'
-    local destination="$HOME/.claude/settings.json"
-    if [[ -e "$destination" || -L "$destination" ]]; then
-        printf 'keeping existing %s\n' "$destination"
-        return 0
-    fi
-    # A copy, not a link: Claude Code rewrites this file.
-    mkdir -p "$HOME/.claude"
-    cp "$DOTFILES_DIR/config/claude/settings.json" "$destination"
+    step 'Claude Code harness'
+    # Settings stay a merged copy (Claude Code rewrites the file); AGENTS.md and statusline.sh are links.
+    bash "$DOTFILES_DIR/config/claude/install.sh"
 }
 
 ########################################################################################################################

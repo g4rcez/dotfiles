@@ -1,0 +1,71 @@
+# name<TAB>kind<TAB>source
+# A `skills` source may be pinned: owner/repo@<tag or commit> (install.sh asks once per source).
+# kind: skills = npx skills add <source> --skill <name> -g -a claude-code
+#        git    = git clone <source> into ~/.claude/skills/<name>
+#        run    = run <source> (only when its first word is installed)
+#        hint   = print <source> as a command for you to run
+#        repo   = kept in this repository under config/claude/<source>; install.sh links it
+#        manual = no public source found; copy the folder from the old machine
+api-and-interface-design	skills	addyosmani/agent-skills
+browser-testing-with-devtools	skills	addyosmani/agent-skills
+code-review-and-quality	skills	addyosmani/agent-skills
+code-simplification	skills	addyosmani/agent-skills
+context-engineering	skills	addyosmani/agent-skills
+debugging-and-error-recovery	skills	addyosmani/agent-skills
+deprecation-and-migration	skills	addyosmani/agent-skills
+doubt-driven-development	skills	addyosmani/agent-skills
+frontend-ui-engineering	skills	addyosmani/agent-skills
+git-workflow-and-versioning	skills	addyosmani/agent-skills
+idea-refine	skills	addyosmani/agent-skills
+incremental-implementation	skills	addyosmani/agent-skills
+interview-me	skills	addyosmani/agent-skills
+observability-and-instrumentation	skills	addyosmani/agent-skills
+performance-optimization	skills	addyosmani/agent-skills
+planning-and-task-breakdown	skills	addyosmani/agent-skills
+security-and-hardening	skills	addyosmani/agent-skills
+shipping-and-launch	skills	addyosmani/agent-skills
+test-driven-development	skills	addyosmani/agent-skills
+using-agent-skills	skills	addyosmani/agent-skills
+animate	skills	emilkowalski/skills
+animation-performance	skills	emilkowalski/skills
+animation-vocabulary	skills	emilkowalski/skills
+apple-design	skills	emilkowalski/skills
+break-ui	skills	emilkowalski/skills
+choreograph	skills	emilkowalski/skills
+emil-design-eng	skills	emilkowalski/skills
+find-animation-opportunities	skills	emilkowalski/skills
+gestures	skills	emilkowalski/skills
+improve-animations	skills	emilkowalski/skills
+mobile-native	skills	emilkowalski/skills
+prototype	skills	emilkowalski/skills
+review-animations	skills	emilkowalski/skills
+write-swift	skills	emilkowalski/skills
+improve	skills	shadcn/improve
+use-railway	skills	railwayapp/railway-skills
+security-audit	skills	cloudflare/security-audit-skill
+agent-browser	skills	vercel-labs/agent-browser
+ast-grep	skills	ast-grep/agent-skill
+ast-grep-outline	skills	ast-grep/agent-skill
+copywriting	skills	coreyhaines31/marketingskills
+marketing-plan	skills	coreyhaines31/marketingskills
+marketing-psychology	skills	coreyhaines31/marketingskills
+reverse-engineer-anything	skills	morluto/rea
+ai-memory-durable-pages	run	ai-memory install-skills --scope global --agent both
+ai-memory-handoff	run	ai-memory install-skills --scope global --agent both
+ai-memory-learning-maintenance	run	ai-memory install-skills --scope global --agent both
+ai-memory-messaging	run	ai-memory install-skills --scope global --agent both
+ai-memory-retrieval	run	ai-memory install-skills --scope global --agent both
+ai-memory-routing-install	run	ai-memory install-skills --scope global --agent both
+rex	hint	rex skill setup
+cua-driver	hint	cua connect setup
+cua-sandboxes	hint	cua connect setup
+cua-spaces	hint	cua connect setup
+cua-volume	hint	cua connect setup
+gui-automation	hint	cua connect setup
+agent-first-repo	manual	-
+antiwebslop	manual	-
+dedupe-refactor	repo	skills/dedupe-refactor
+formal-verification	repo	skills/formal-verification
+humanwritting	repo	skills/humanwritting
+unslop	manual	https://heydamir.design/unslop
+viral-product-strategist	repo	skills/viral-product-strategist

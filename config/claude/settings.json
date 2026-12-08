@@ -3,51 +3,62 @@
     "commit": "",
     "pr": ""
   },
+  "permissions": {
+    "allow": [
+      "mcp__cua-driver__list_windows",
+      "mcp__cua-driver__get_window_state",
+      "mcp__cua-driver__check_permissions"
+    ],
+    "defaultMode": "auto"
+  },
   "model": "sonnet",
   "hooks": {
-    "Notification": [
-      {
-        "matcher": "permission_prompt|elicitation_dialog",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "workmux set-window-status waiting"
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "matcher": "ExitPlanMode",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "'/opt/homebrew/bin/leaf' hook claude # leaf-margin",
-            "timeout": 86400
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
+        "matcher": "",
         "hooks": [
           {
             "type": "command",
-            "command": "workmux set-window-status working"
+            "command": "$HOME/.local/bin/ai-memory --data-dir \"$HOME/Library/Application Support/ai-memory\" hook --event post-tool-use --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.local/bin/ai-memory --data-dir \"$HOME/Library/Application Support/ai-memory\" hook --event pre-compact --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.local/bin/ai-memory --data-dir \"$HOME/Library/Application Support/ai-memory\" hook --event pre-tool-use --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.local/bin/ai-memory --data-dir \"$HOME/Library/Application Support/ai-memory\" hook --event session-end --agent claude-code --server-url http://127.0.0.1:49374",
+            "timeout": 15
           }
         ]
       }
     ],
     "SessionStart": [
-      {
-        "matcher": "startup|resume|clear|fork",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "workmux register-agent"
-          }
-        ]
-      },
       {
         "hooks": [
           {
@@ -56,61 +67,122 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.local/bin/ai-memory --data-dir \"$HOME/Library/Application Support/ai-memory\" hook --event session-start --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
       }
     ],
     "Stop": [
       {
+        "matcher": "",
         "hooks": [
           {
             "type": "command",
-            "command": "workmux set-window-status done"
+            "command": "$HOME/.local/bin/ai-memory --data-dir \"$HOME/Library/Application Support/ai-memory\" hook --event stop --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.local/bin/ai-memory --data-dir \"$HOME/Library/Application Support/ai-memory\" hook --event subagent-start --agent claude-code --server-url http://127.0.0.1:49374"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.local/bin/ai-memory --data-dir \"$HOME/Library/Application Support/ai-memory\" hook --event subagent-stop --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
       }
     ],
     "UserPromptSubmit": [
       {
+        "matcher": "",
         "hooks": [
           {
             "type": "command",
-            "command": "workmux set-window-status working"
+            "command": "$HOME/.local/bin/ai-memory --data-dir \"$HOME/Library/Application Support/ai-memory\" hook --event user-prompt-submit --agent claude-code --server-url http://127.0.0.1:49374"
           }
         ]
       }
     ]
   },
+  "statusLine": {
+    "type": "command",
+    "command": "$HOME/.claude/statusline.sh"
+  },
   "enabledPlugins": {
-    "ponytail@ponytail": true
+    "impeccable@impeccable": true,
+    "pstack@cursor-plugins": true,
+    "tokeneconomizer@tokeneconomizer": true,
+    "design@anthropic-plugin-directory": true,
+    "unity@anthropic-plugin-directory": false,
+    "vercel@anthropic-plugin-directory": true,
+    "railway@anthropic-plugin-directory": false,
+    "remotion@anthropic-plugin-directory": false,
+    "cloudflare@anthropic-plugin-directory": false,
+    "engineering@anthropic-plugin-directory": false,
+    "productivity@anthropic-plugin-directory": false,
+    "skill-creator@anthropic-plugin-directory": true,
+    "mcp-server-dev@anthropic-plugin-directory": false,
+    "humanizer-blader@anthropic-plugin-directory": false,
+    "desktop-commander@anthropic-plugin-directory": false,
+    "youtube-transcriber@anthropic-plugin-directory": false,
+    "code-review-anthropics@anthropic-plugin-directory": false
   },
   "extraKnownMarketplaces": {
-    "ponytail": {
+    "impeccable": {
       "source": {
         "source": "github",
-        "repo": "DietrichGebert/ponytail"
+        "repo": "pbakaus/impeccable"
+      }
+    },
+    "tokeneconomizer": {
+      "source": {
+        "source": "github",
+        "repo": "microsoft/TokenEconomizer"
+      }
+    },
+    "cursor-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "cursor/plugins"
       }
     }
   },
   "modelSettings": {
-    "claude-sonnet-5-5": {
+    "claude-opus-5-5": {
       "effortLevel": "medium"
+    },
+    "claude-sonnet-5-5": {
+      "effortLevel": "high",
+      "autoCompactWindow": 800000
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "medium",
+      "autoCompactWindow": 800000
     }
-  },
-  "pluginConfigs": {
-    "ponytail@ponytail": {
-      "options": {
-        "ledger": true,
-        "sendNames": true
-      }
-    }
-  },
-  "statusLine": {
-    "type": "command",
-    "command": "bash \"$HOME/dotfiles/.ai/statusline.sh\""
   },
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
-  "editorMode": "vim",
-  "remoteControlAtStartup": false,
+  "keybindingFlavor": "readline",
+  "verbose": false,
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true
 }
