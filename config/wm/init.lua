@@ -65,6 +65,7 @@ wm.gesture { fingers = 4, direction = "up", command = "palette", description = "
 
 wm.config {
     -- CapsLock becomes the hyper key (section 7).
+    bar = { enabled = false },
     binds = { capslock = "hyper" },
     -- Behavior
     layout = "tiling",

@@ -5,6 +5,6 @@
     },
     "runtime.version": "Lua 5.4",
     "workspace.library": [
-        "/Applications/wm.app/Contents/Resources/types"
+        "/opt/homebrew/opt/wm/wm.app/Contents/Resources/types"
     ]
 }
