@@ -97,6 +97,16 @@ function dotenv() {
     }
 }
 
+# `dev time` runs here, not in bin/dev, so that it can time shell functions such as `n`.
+function dev() {
+    if [[ "${1-}" == time ]]; then
+        shift
+        dev_time "$@"
+    else
+        command dev "$@"
+    fi
+}
+
 function cdm() {
     mkdir -p "$1"
     cd "$1" || return

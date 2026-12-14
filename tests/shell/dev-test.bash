@@ -68,4 +68,32 @@ DOTFILES="$TEST_REPO_ROOT" "$script" ds-clean >/dev/null
 [[ ! -e src/.DS_Store ]] || fail '.DS_Store remains'
 [[ -f src/index.js ]] || fail 'ds-clean deleted a source file'
 
+output="$(DOTFILES="$TEST_REPO_ROOT" "$script" time echo hello 2>/dev/null)"
+[[ "$output" == hello ]] || fail "time changed the command stdout: $output"
+report="$(DOTFILES="$TEST_REPO_ROOT" "$script" time true 2>&1 >/dev/null)"
+[[ "$report" == '$ true'*'  real '*' ms  ('*' s)'*'  memory '*' MB peak'*'  exit    0' ]] || fail "time report: $report"
+report="$(DOTFILES="$TEST_REPO_ROOT" "$script" time -n 3 -w 1 -- true 2>&1)"
+[[ "$report" == *'  runs    3 (+1 warmup)'* && "$report" == *'  median '* && "$report" == *'  mean '*'± '* ]] || fail "time -n report: $report"
+code=0
+DOTFILES="$TEST_REPO_ROOT" "$script" time sh -c 'exit 3' >/dev/null 2>&1 || code=$?
+[[ "$code" == 3 ]] || fail "time returned $code instead of the command status 3"
+code=0
+DOTFILES="$TEST_REPO_ROOT" "$script" time -n 2 sh -c 'exit 4' >/dev/null 2>&1 || code=$?
+[[ "$code" == 4 ]] || fail "time -n returned $code instead of the failing run status 4"
+code=0
+DOTFILES="$TEST_REPO_ROOT" "$script" time no-such-command-here >/dev/null 2>&1 || code=$?
+[[ "$code" == 127 ]] || fail "time returned $code for a missing command"
+code=0
+DOTFILES="$TEST_REPO_ROOT" "$script" time -n 0 true >/dev/null 2>&1 || code=$?
+[[ "$code" == 2 ]] || fail "time accepted -n 0"
+errors="$(DOTFILES="$TEST_REPO_ROOT" "$script" time sh -c 'echo oops >&2' 2>&1 >/dev/null)"
+[[ "$errors" == *oops* && "$errors" == *'  real '* ]] || fail "time lost the command stderr: $errors"
+errors="$(DOTFILES="$TEST_REPO_ROOT" "$script" time -n 2 sh -c 'echo oops >&2' 2>&1 >/dev/null)"
+[[ "$errors" == *oops* && "$errors" == *'  runs    2'* ]] || fail "time -n lost the command stderr: $errors"
+# A shell function only exists in the interactive shell, so this runs dev_time as zsh does after sourcing.
+output="$(zsh -f -c 'source "$1"; greet() { echo hi-from-function; return 5 }; dev_time -n 2 greet' _ "$TEST_REPO_ROOT/config/zsh/dev-time.sh" 2>&1 || true)"
+[[ "$output" == *'dev time: run 1 exited with status 5'* ]] || fail "time did not run a shell function: $output"
+output="$(zsh -f -c 'source "$1"; greet() { echo hi-from-function }; dev_time greet' _ "$TEST_REPO_ROOT/config/zsh/dev-time.sh" 2>&1)"
+[[ "$output" == 'hi-from-function'*'  real '*'  exit    0' ]] || fail "time report for a shell function: $output"
+
 printf 'dev tests passed\n'

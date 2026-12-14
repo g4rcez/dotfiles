@@ -106,6 +106,7 @@ typeset -a SOURCE=(
     "$DOTFILES/config/zsh/fzf.sh"
     "$DOTFILES/config/zsh/git.sh"
     "$DOTFILES/config/zsh/node.sh"
+    "$DOTFILES/config/zsh/dev-time.sh"
     "$DOTFILES/config/zsh/alias.sh"
     "$DOTFILES/config/zsh/completion/node-completion.sh"
     "$DOTFILES/config/zsh/completion/_ai.zsh"

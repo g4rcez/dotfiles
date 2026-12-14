@@ -1,6 +1,7 @@
 #!/usr/bin/env zsh
 : ${DOTFILES:=${0:A:h:h}}
 source "$DOTFILES/bin/lib/family.zsh"
+source "$DOTFILES/config/zsh/dev-time.sh"
 
 # To add a command: add a COMMANDS entry and a cmd_<name> function.
 COMMANDS=(
@@ -17,6 +18,7 @@ COMMANDS=(
     'fn-history:show how one function changed (function name, then file)'
     'hotspots:list the files that change most often (accepts git log options)'
     'loc:count lines of code per language with tokei'
+    'time:time a command in ms and s with CPU and memory (-n runs, -w warmup runs)'
     'ip:print local and remote IP addresses (all: every interface address)'
     'ds-clean:delete .DS_Store files under the current directory'
 )
@@ -122,6 +124,10 @@ cmd_loc() {
     }
 
     tokei "$@"
+}
+
+cmd_time() {
+    dev_time "$@"
 }
 
 cmd_ip() {
