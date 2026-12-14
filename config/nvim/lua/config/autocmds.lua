@@ -53,6 +53,7 @@ vim.api.nvim_create_autocmd({ "FocusGained", "TermClose", "TermLeave" }, {
 })
 
 vim.api.nvim_create_autocmd("User", {
+    group = augroup "oil-rename",
     pattern = "OilActionsPost",
     callback = function(event)
         if event.data.actions[1].type == "move" then

@@ -988,6 +988,7 @@ return {
         init = function()
             vim.g.snacks_oil_startup_cwd = vim.fn.getcwd()
             vim.api.nvim_create_autocmd("User", {
+                group = vim.api.nvim_create_augroup("snacks_debug_globals", { clear = true }),
                 pattern = "VeryLazy",
                 callback = function()
                     _G.dd = function(...)
