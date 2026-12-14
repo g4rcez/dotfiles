@@ -22,6 +22,7 @@ COMMANDS=(
     'ip:print local and remote IP addresses (all: every interface address)'
     'ds-clean:delete .DS_Store files under the current directory'
     'notary:store Apple notarytool credentials, or show history (needs DEV_NOTARY_APPLE_ID, DEV_NOTARY_TEAM_ID)'
+    'sync:rsync a project to or from another machine (needs DEV_SYNC_HOST, DEV_SYNC_DIR)'
 )
 # The menu and completion show this order, so new entries can go anywhere above.
 COMMANDS=("${(@o)COMMANDS}")
@@ -184,6 +185,41 @@ cmd_notary() {
         return 1
     fi
     xcrun notarytool store-credentials "$profile" --apple-id "$DEV_NOTARY_APPLE_ID" --team-id "$DEV_NOTARY_TEAM_ID"
+}
+
+# Never deletes: rsync runs without --delete. Sends the files git lists (tracked and untracked,
+# minus .gitignore), so the project must be a git repository on the sending side.
+# openrsync (macOS) fails on `--filter=':- .gitignore'` when the destination has a .gitignore.
+cmd_sync() {
+    local -a pull dry
+    zparseopts -D -E -- -pull=pull -dry-run=dry || return 2
+    if (($# > 1)); then
+        print -u2 -r -- "Usage: dev sync [--pull] [--dry-run] [path]"
+        return 2
+    fi
+    if [[ -z "${DEV_SYNC_HOST-}" || -z "${DEV_SYNC_DIR-}" ]]; then
+        print -u2 -r -- "dev sync: set DEV_SYNC_HOST (user@host) and DEV_SYNC_DIR (remote parent directory)"
+        return 1
+    fi
+
+    local local_dir="${1:-.}"
+    local_dir="${local_dir:A}"
+    if [[ "${local_dir:t}" == *[[:space:]]* ]]; then
+        print -u2 -r -- "dev sync: the directory name cannot contain whitespace"
+        return 1
+    fi
+    local remote_path="${DEV_SYNC_DIR%/}/${local_dir:t}"
+    local files
+    local -a args=(-av --files-from=- "${dry[@]}")
+
+    if (($#pull)); then
+        files="$(ssh "$DEV_SYNC_HOST" "cd ${(q)remote_path} && git ls-files --cached --others --exclude-standard")" || return $?
+        mkdir -p -- "$local_dir" || return $?
+        print -r -- "$files" | rsync "${args[@]}" "$DEV_SYNC_HOST:$remote_path/" "$local_dir/"
+    else
+        files="$(git -C "$local_dir" ls-files --cached --others --exclude-standard)" || return $?
+        print -r -- "$files" | rsync "${args[@]}" "$local_dir/" "$DEV_SYNC_HOST:$remote_path/"
+    fi
 }
 
 family_main "$@"

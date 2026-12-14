@@ -84,6 +84,37 @@ if env -u DEV_NOTARY_APPLE_ID -u DEV_NOTARY_TEAM_ID PATH="$fakebin:$PATH" DOTFIL
     fail 'notary stored credentials without DEV_NOTARY_APPLE_ID and DEV_NOTARY_TEAM_ID'
 fi
 
+make_temp_dir
+remote="$REPLY/remote"
+make_temp_dir
+project="$REPLY/print"
+mkdir -p "$remote" "$project/node_modules"
+git -C "$project" init -q
+printf 'node_modules\n' >"$project/.gitignore"
+touch "$project/index.js" "$project/node_modules/dep.js"
+sync_env=(env PATH="$fakebin:$PATH" DEV_SYNC_HOST=me@example.invalid DEV_SYNC_DIR="$remote" DOTFILES="$TEST_REPO_ROOT")
+
+"${sync_env[@]}" "$script" sync "$project" >/dev/null
+[[ -f "$remote/print/index.js" ]] || fail 'sync did not copy a source file'
+[[ -f "$remote/print/.gitignore" ]] || fail 'sync did not copy .gitignore'
+[[ ! -e "$remote/print/node_modules" ]] || fail 'sync copied an ignored directory'
+[[ ! -e "$remote/print/.git" ]] || fail 'sync copied .git'
+
+git -C "$remote/print" init -q
+touch "$remote/print/remote-only.js"
+"${sync_env[@]}" "$script" sync --pull --dry-run "$project" >/dev/null
+[[ ! -e "$project/remote-only.js" ]] || fail 'sync --dry-run changed files'
+"${sync_env[@]}" "$script" sync --pull "$project" >/dev/null
+[[ -f "$project/remote-only.js" ]] || fail 'sync --pull did not fetch a remote file'
+[[ -f "$project/node_modules/dep.js" ]] || fail 'sync --pull deleted a local ignored file'
+
+rm "$project/index.js"
+"${sync_env[@]}" "$script" sync "$project" >/dev/null
+[[ -f "$remote/print/index.js" ]] || fail 'sync deleted a remote file'
+if env -u DEV_SYNC_HOST PATH="$fakebin:$PATH" DEV_SYNC_DIR="$remote" DOTFILES="$TEST_REPO_ROOT" "$script" sync "$project" >/dev/null 2>&1; then
+    fail 'sync ran without DEV_SYNC_HOST'
+fi
+
 output="$(DOTFILES="$TEST_REPO_ROOT" "$script" time echo hello 2>/dev/null)"
 [[ "$output" == hello ]] || fail "time changed the command stdout: $output"
 report="$(DOTFILES="$TEST_REPO_ROOT" "$script" time true 2>&1 >/dev/null)"
