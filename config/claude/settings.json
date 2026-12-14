@@ -9,6 +9,21 @@
       "mcp__cua-driver__get_window_state",
       "mcp__cua-driver__check_permissions"
     ],
+    "deny": [
+      "Bash(git add --all:*)",
+      "Bash(git add -A:*)",
+      "Bash(git add .:*)",
+      "Bash(git checkout -- .:*)",
+      "Bash(git checkout .:*)",
+      "Bash(git clean -df*)",
+      "Bash(git clean -fd*)",
+      "Bash(git commit * --no-verify*)",
+      "Bash(git commit --no-verify*)",
+      "Bash(git commit -n:*)",
+      "Bash(git reset * --hard*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git stash:*)"
+    ],
     "defaultMode": "auto"
   },
   "model": "sonnet",
