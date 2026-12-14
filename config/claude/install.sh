@@ -141,7 +141,7 @@ if [[ "$MISSING_BINS" != "[]" ]]; then
     TODO+=("hooks for $(jq -r 'join(", ")' <<<"$MISSING_BINS") were left out of settings.json: install the program, then run this script again")
 fi
 
-# ── 3. Links: AGENTS.md and statusline.sh ───────────────────────────────────
+# ── 3. Links: AGENTS.md, statusline.sh, keybindings and mods ───────────────────────────────────
 # link_file <repo file> <live path>: a symlink, so a repo change reaches Claude Code at once.
 link_file() {
     local src="$1" dst="$2"
@@ -159,10 +159,12 @@ link_file() {
     DONE+=("linked $dst")
 }
 
-say "Instruction file and statusline"
+say "Instruction file, statusline, keybindings and mods"
 chmod +x "$HERE/statusline.sh" 2>/dev/null || true
 link_file "$HERE/AGENTS.md" "$CLAUDE_HOME/AGENTS.md"
 link_file "$HERE/statusline.sh" "$CLAUDE_HOME/statusline.sh"
+link_file "$HERE/keybindings.json" "$CLAUDE_HOME/keybindings.json"
+link_file "$HERE/mods" "$CLAUDE_HOME/mods"
 
 # ── 4. Plugins ──────────────────────────────────────────────────────────────
 say "Plugins"

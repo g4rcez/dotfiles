@@ -1,0 +1,5 @@
+{
+  "name": "cycle-model",
+  "version": "0.1.0",
+  "description": "Adds /cycle-model, which switches to the next model"
+}

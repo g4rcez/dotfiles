@@ -27,6 +27,9 @@
     "defaultMode": "auto"
   },
   "model": "sonnet",
+  "env": {
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/cycle-model"
+  },
   "hooks": {
     "PostToolUse": [
       {

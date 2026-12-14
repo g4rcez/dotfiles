@@ -27,7 +27,7 @@ The main `install` script of the dotfiles calls it too. It is safe to run again.
 Steps:
 
 1. Merges `settings.json` and `settings.local.json` into `~/.claude/` (a copy, because Claude Code rewrites them). The repo wins for keys it sets; keys that exist only on the machine stay; `allow` and `deny` lists are joined. **It shows a diff for each top-level key that would change and asks before it applies the key.** The old file is kept as `<name>.bak-<time>`. Hooks that call a program the machine does not have (`ai-memory`) are left out until it exists.
-2. Links `AGENTS.md`, `statusline.sh`, and the skills of kind `repo` (content of this repository).
+2. Links `AGENTS.md`, `statusline.sh`, `keybindings.json` (`Ctrl+Shift+M` cycles the model), `mods/` (loaded through `CLAUDE_CODE_PLUGIN_DIRS`), and the skills of kind `repo` (content of this repository).
 3. Adds the marketplaces and installs the plugins that `settings.json` enables. **It asks for each marketplace and each plugin.**
 4. Registers the `ai-memory` MCP server when `~/.local/bin/ai-memory` exists. **It asks first.**
 5. Installs skills from `skills.tsv` that are not yet in `~/.claude/skills` or `~/.agents/skills`. **It asks once for each upstream repository** (one owner, one question), and names the skills it would install.

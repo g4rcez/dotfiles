@@ -47,6 +47,8 @@ export default defineConfig({
         "~/.config/wm": file("config/wm"),
         "~/.claude/AGENTS.md": file("config/claude/AGENTS.md"),
         "~/.claude/statusline.sh": file("config/claude/statusline.sh"),
+        "~/.claude/keybindings.json": file("config/claude/keybindings.json"),
+        "~/.claude/mods": file("config/claude/mods"),
         "~/.config/workmux": file("config/workmux"),
         "~/.gitconfig": file("config/git/gitconfig"),
         "~/.ideavimrc": file("config/idea/.ideavimrc"),
