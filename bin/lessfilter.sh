@@ -23,6 +23,18 @@ bat_opts=(--style=plain --theme='Catppuccin Mocha' --color=always --pager=never)
 # Directory
 if [[ -d $file ]]; then
     echo "$file"
+    # The top of a Git checkout or worktree also shows its state.
+    if [[ $(git -C "$file" rev-parse --show-toplevel 2>/dev/null) == "$(cd -P -- "$file" >/dev/null && pwd)" ]]; then
+        printf '\n'
+        git -C "$file" -c color.status=always status --short --branch | head -n 20
+        printf '\n'
+        git -C "$file" diff --color=always --stat="${FZF_PREVIEW_COLUMNS:-80}" HEAD 2>/dev/null | tail -n 12
+        stashes=$(git -C "$file" stash list | wc -l)
+        ((stashes > 0)) && printf 'stashes: %d\n' "$stashes"
+        printf '\n'
+        git -C "$file" log --graph --oneline --decorate --color=always -12 2>/dev/null
+        printf '\n'
+    fi
     lsd --git --color=always "$file"
     exit
 fi
