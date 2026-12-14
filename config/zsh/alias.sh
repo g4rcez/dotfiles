@@ -107,6 +107,17 @@ function dev() {
     fi
 }
 
+# bin/wk cannot change the directory of the shell, so it writes the target to WK_CD_FILE.
+function wk() {
+    local cd_file rc
+    cd_file=$(mktemp "${TMPDIR:-/tmp}/wk.XXXXXX") || return
+    WK_CD_FILE=$cd_file command wk "$@"
+    rc=$?
+    [[ -s $cd_file ]] && cd -- "$(<$cd_file)"
+    command rm -f -- "$cd_file"
+    return $rc
+}
+
 function cdm() {
     mkdir -p "$1"
     cd "$1" || return

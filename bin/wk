@@ -1,0 +1,890 @@
+#!/usr/bin/env bash
+# wk — git worktrees for people (fzf picker) and agents (plain output, JSON, exit codes).
+# Must run on the macOS system bash 3.2.
+set -euo pipefail
+
+SCRIPT_DIR="$(CDPATH='' cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SELF="$SCRIPT_DIR/wk"
+
+usage() {
+    cat <<'EOF'
+wk - git worktrees for people (fzf) and agents (plain text, JSON, exit codes)
+
+Usage: wk [command] [arguments]
+
+Commands:
+  pick                  fzf picker (default in a terminal)
+  list [--json]         list worktrees (default without a terminal)
+  new <branch>          create a worktree
+  switch <name>         go to a worktree
+  path [name]           print the path of a worktree
+  open [name]           open a worktree in a Rex tab
+  remove [name...]      remove worktrees and their merged branches
+  merge [name]          rebase, fast-forward the default branch, clean up
+  prune                 remove worktrees whose branch is merged
+  help [command]        show help (also: wk <command> --help)
+
+A <name> is a branch, a worktree directory name, or a path.
+New worktrees go to <repo>.worktrees/<branch>, beside the main checkout.
+
+For agents and scripts:
+  - stdout carries the result only (path, table or JSON). Messages go to stderr.
+  - Nothing prompts without a terminal. Use --yes where a command offers it.
+  - Exit codes: 0 done, 1 failed, 2 wrong usage.
+  - A subprocess cannot change your directory. Use the printed path.
+  - Stable interface: wk list --json, wk path <name>.
+EOF
+}
+
+usage_pick() {
+    cat <<'EOF'
+Usage: wk pick
+
+Pick a worktree with fzf. The preview shows git status, diff and log.
+Needs a terminal.
+
+Keys:
+  enter    go to the worktree
+  ctrl-n   create a worktree; the typed query is the branch name
+  ctrl-d   remove the worktree (refused when it has changes)
+  alt-d    force remove: discards changes and deletes the branch
+  ctrl-t   open the worktree in a Rex tab
+  ctrl-r   reload the list
+EOF
+}
+
+usage_list() {
+    cat <<'EOF'
+Usage: wk list [--json]      (alias: ls)
+
+Columns: current marker, branch, changed files (±), commits against the
+default branch (↑↓), commits against upstream (⇡⇣), last commit, path.
+
+  --json   array of {path, branch, head, kind, current, dirty, ahead,
+           behind, upstream}. kind is "main", "linked" or "detached".
+           ahead and behind compare with the default branch.
+EOF
+}
+
+usage_new() {
+    cat <<'EOF'
+Usage: wk new <branch> [--base REF] [--open] [--no-copy]   (aliases: add, create)
+
+Create <repo>.worktrees/<branch> ('/' becomes '-') and print its path.
+An existing local branch is checked out. A branch that exists only on
+origin is tracked. Else the branch starts at --base.
+
+  --base REF   start point of a new branch (default: the default branch)
+  --open       also open a Rex tab
+  --no-copy    do not copy ignored files
+
+Ignored files (.env and similar) are copied from the main checkout when
+they match the patterns in <repo>/.worktreeinclude (gitignore syntax).
+
+Example: wk new feature/login --base develop
+EOF
+}
+
+usage_switch() {
+    cat <<'EOF'
+Usage: wk switch <name> [-c|--create]      (aliases: sw, cd)
+
+Print the path of a worktree. The zsh function `wk` also moves the shell
+there.
+
+  -c, --create   create the worktree when it does not exist
+
+Example: wk switch -c feature/login
+EOF
+}
+
+usage_path() {
+    cat <<'EOF'
+Usage: wk path [name]
+
+Print the path of a worktree (default: the main worktree). Never moves the
+shell, so it is safe in scripts.
+
+Example: git -C "$(wk path feature/login)" status
+EOF
+}
+
+usage_open() {
+    cat <<'EOF'
+Usage: wk open [name]
+
+Focus the Rex tab that wk opened for the worktree, or open a new tab
+there (default: the current worktree). Needs a Rex terminal.
+EOF
+}
+
+usage_remove() {
+    cat <<'EOF'
+Usage: wk remove [name...] [-f|--force] [--keep-branch]    (alias: rm)
+
+Remove worktrees (default: the current one) and delete their branches when
+merged into the default branch. An unmerged branch is kept. The main
+worktree is never removed.
+
+  -f, --force     remove a worktree with changes, delete an unmerged branch
+  --keep-branch   never delete the branch
+EOF
+}
+
+usage_merge() {
+    cat <<'EOF'
+Usage: wk merge [name] [--into REF] [--keep]
+
+Rebase the branch on the target, fast-forward the target, then remove the
+worktree and the branch (default: the current worktree). Never pushes.
+The rebase rewrites the commits of the branch.
+
+  --into REF   target branch (default: the default branch)
+  --keep       keep the worktree and the branch
+
+On a rebase conflict the command stops with exit 1. Resolve it in the
+worktree, run `git rebase --continue`, then run wk merge again.
+EOF
+}
+
+usage_prune() {
+    cat <<'EOF'
+Usage: wk prune [-y|--yes] [-n|--dry-run]
+
+Remove clean worktrees whose branch is merged into the default branch, and
+delete those branches. New branches without commits are kept. Squash
+merges are not detected.
+
+  -y, --yes       do not ask (required without a terminal)
+  -n, --dry-run   only list what would be removed
+EOF
+}
+
+usage_help() {
+    cat <<'EOF'
+Usage: wk help [command]
+EOF
+}
+
+die() {
+    printf 'wk: %s\n' "$*" >&2
+    exit 1
+}
+
+usage_die() {
+    local command=$1
+    shift
+    printf 'wk: %s\nTry: wk help%s\n' "$*" "${command:+ $command}" >&2
+    exit 2
+}
+
+note() {
+    printf '%s\n' "$*" >&2
+}
+
+# The zsh function `wk` reads this file after the run and changes directory.
+emit_cd() {
+    if [[ -n "${WK_CD_FILE:-}" ]]; then
+        printf '%s\n' "$1" >"$WK_CD_FILE"
+    fi
+}
+
+# Fills the parallel arrays WT_PATHS, WT_BRANCHES (empty when detached) and
+# WT_HEADS. Index 0 is the main worktree. NUL fields keep odd paths intact.
+load_worktrees() {
+    WT_PATHS=()
+    WT_BRANCHES=()
+    WT_HEADS=()
+    local field path="" branch="" head=""
+    while IFS= read -r -d '' field; do
+        case "$field" in
+        "worktree "*) path="${field#worktree }" ;;
+        "HEAD "*) head="${field#HEAD }" ;;
+        "branch refs/heads/"*) branch="${field#branch refs/heads/}" ;;
+        "")
+            WT_PATHS+=("$path")
+            WT_BRANCHES+=("$branch")
+            WT_HEADS+=("$head")
+            path="" branch="" head=""
+            ;;
+        esac
+    done < <(git worktree list --porcelain -z 2>/dev/null)
+    [[ ${#WT_PATHS[@]} -gt 0 ]] || die "not a git repository"
+    MAIN="${WT_PATHS[0]}"
+}
+
+default_branch() {
+    local name
+    name=$(git -C "$MAIN" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null) || name=""
+    for name in "${name#origin/}" main master; do
+        if [[ -n "$name" ]] && git -C "$MAIN" show-ref --verify --quiet "refs/heads/$name"; then
+            printf '%s\n' "$name"
+            return
+        fi
+    done
+    printf '%s\n' "${WT_BRANCHES[0]}"
+}
+
+index_of_path() {
+    local i
+    for ((i = 0; i < ${#WT_PATHS[@]}; i++)); do
+        if [[ "${WT_PATHS[i]}" == "$1" ]]; then
+            REPLY=$i
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Sets REPLY to the index of the worktree that matches a branch, path or
+# directory name.
+find_worktree() {
+    local query=$1 slug=${1//\//-} dir i
+    for ((i = 0; i < ${#WT_PATHS[@]}; i++)); do
+        if [[ "${WT_BRANCHES[i]}" == "$query" ]]; then
+            REPLY=$i
+            return 0
+        fi
+    done
+    if [[ -d "$query" ]] && dir=$(CDPATH='' cd -P -- "$query" && pwd) && index_of_path "$dir"; then
+        return 0
+    fi
+    for ((i = 0; i < ${#WT_PATHS[@]}; i++)); do
+        if [[ "${WT_PATHS[i]##*/}" == "$slug" ]]; then
+            REPLY=$i
+            return 0
+        fi
+    done
+    return 1
+}
+
+current_index() {
+    local top
+    top=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+    index_of_path "$top"
+}
+
+# Sets REPLY to the named worktree, or to the current one without a name.
+resolve_worktree() {
+    if [[ -n "${1:-}" ]]; then
+        find_worktree "$1" || die "no worktree for '$1' (see: wk list)"
+    else
+        current_index || die "not inside a worktree; give a name"
+    fi
+}
+
+is_merged() {
+    git -C "$MAIN" merge-base --is-ancestor "refs/heads/$1" "refs/heads/$2" 2>/dev/null
+}
+
+worktree_changes() {
+    git -C "$1" status --porcelain 2>/dev/null || true
+}
+
+# --- list ---------------------------------------------------------------
+
+branch_label() {
+    if [[ -n "${WT_BRANCHES[$1]}" ]]; then
+        printf '%s' "${WT_BRANCHES[$1]}"
+    else
+        printf '(%s)' "${WT_HEADS[$1]:0:7}"
+    fi
+}
+
+# Sets the ROW_* globals for worktree $1. Needs DEFAULT_BRANCH and CURRENT.
+load_row() {
+    local i=$1 path branch head changes
+    path=${WT_PATHS[i]} branch=${WT_BRANCHES[i]} head=${WT_HEADS[i]}
+
+    ROW_KIND=linked
+    [[ -n "$branch" ]] || ROW_KIND=detached
+    [[ $i -gt 0 ]] || ROW_KIND=main
+    ROW_CURRENT=false
+    [[ "$path" != "$CURRENT" ]] || ROW_CURRENT=true
+
+    ROW_DIRTY=0
+    changes=$(worktree_changes "$path")
+    if [[ -n "$changes" ]]; then
+        ROW_DIRTY=$(($(printf '%s\n' "$changes" | wc -l)))
+    fi
+
+    ROW_BEHIND=0 ROW_AHEAD=0
+    read -r ROW_BEHIND ROW_AHEAD < <(git -C "$MAIN" rev-list --left-right --count "$DEFAULT_BRANCH...$head" 2>/dev/null) || true
+
+    ROW_UPSTREAM="" ROW_UP_BEHIND=0 ROW_UP_AHEAD=0
+    if [[ -n "$branch" ]]; then
+        ROW_UPSTREAM=$(git -C "$MAIN" for-each-ref --format='%(upstream:short)' "refs/heads/$branch")
+    fi
+    if [[ -n "$ROW_UPSTREAM" ]]; then
+        read -r ROW_UP_BEHIND ROW_UP_AHEAD < <(git -C "$MAIN" rev-list --left-right --count "$ROW_UPSTREAM...$branch" 2>/dev/null) || true
+    fi
+    ROW_BEHIND=${ROW_BEHIND:-0} ROW_AHEAD=${ROW_AHEAD:-0}
+    ROW_UP_BEHIND=${ROW_UP_BEHIND:-0} ROW_UP_AHEAD=${ROW_UP_AHEAD:-0}
+}
+
+# Pads by character count. The arrow glyphs count as one column in any locale.
+pad() {
+    local text=$1 width=$2 plain
+    plain=${text//±/x}
+    plain=${plain//↑/x}
+    plain=${plain//↓/x}
+    plain=${plain//⇡/x}
+    plain=${plain//⇣/x}
+    printf '%s%*s' "$text" "$((width > ${#plain} ? width - ${#plain} : 0))" ''
+}
+
+divergence() {
+    local ahead=$1 behind=$2 up=$3 down=$4 out=""
+    [[ $ahead -eq 0 ]] || out="$up$ahead"
+    [[ $behind -eq 0 ]] || out="$out${out:+ }$down$behind"
+    printf '%s' "$out"
+}
+
+setup_colors() {
+    C_RESET="" C_BRANCH="" C_DIRTY="" C_MAIN="" C_REMOTE="" C_DIM=""
+    if [[ "${WK_COLOR:-}" == always ]] || [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+        C_RESET=$'\e[0m'
+        C_BRANCH=$'\e[38;2;203;166;247m'
+        C_DIRTY=$'\e[38;2;249;226;175m'
+        C_MAIN=$'\e[38;2;166;227;161m'
+        C_REMOTE=$'\e[38;2;137;180;250m'
+        C_DIM=$'\e[38;2;127;132;156m'
+    fi
+}
+
+# Table for `wk list`, or "path<TAB>row" lines for the picker.
+render_rows() {
+    local mode=$1 i width=6 label marker dirty age home_tilde='~'
+    setup_colors
+    DEFAULT_BRANCH=$(default_branch)
+    CURRENT=$(git rev-parse --show-toplevel 2>/dev/null) || CURRENT=""
+    for ((i = 0; i < ${#WT_PATHS[@]}; i++)); do
+        label=$(branch_label "$i")
+        if [[ ${#label} -gt $width ]]; then
+            width=${#label}
+        fi
+    done
+    if [[ "$mode" == table ]]; then
+        printf '%s  %s  %-7s  %-9s  %-9s  %-15s  %s%s\n' "$C_DIM" "$(pad BRANCH "$width")" \
+            CHANGES MAIN REMOTE COMMIT PATH "$C_RESET"
+    fi
+    for ((i = 0; i < ${#WT_PATHS[@]}; i++)); do
+        load_row "$i"
+        label=$(branch_label "$i")
+        marker=' '
+        [[ $ROW_CURRENT == false ]] || marker='*'
+        dirty=""
+        [[ $ROW_DIRTY -eq 0 ]] || dirty="±$ROW_DIRTY"
+        age=$(git -C "$MAIN" log -1 --format=%cr "${WT_HEADS[i]}" 2>/dev/null) || age=""
+        [[ "$mode" == table ]] || printf '%s\t' "${WT_PATHS[i]}"
+        printf '%s %s%s%s  %s%s%s  %s%s%s  %s%s%s  %s%s%s' \
+            "$marker" \
+            "$C_BRANCH" "$(pad "$label" "$width")" "$C_RESET" \
+            "$C_DIRTY" "$(pad "$dirty" 7)" "$C_RESET" \
+            "$C_MAIN" "$(pad "$(divergence "$ROW_AHEAD" "$ROW_BEHIND" ↑ ↓)" 9)" "$C_RESET" \
+            "$C_REMOTE" "$(pad "$(divergence "$ROW_UP_AHEAD" "$ROW_UP_BEHIND" ⇡ ⇣)" 9)" "$C_RESET" \
+            "$C_DIM" "$(pad "$age" 15)" "$C_RESET"
+        if [[ "$mode" == table ]]; then
+            printf '  %s' "${WT_PATHS[i]/#$HOME/$home_tilde}"
+        fi
+        printf '\n'
+    done
+}
+
+render_json() {
+    local i
+    DEFAULT_BRANCH=$(default_branch)
+    CURRENT=$(git rev-parse --show-toplevel 2>/dev/null) || CURRENT=""
+    for ((i = 0; i < ${#WT_PATHS[@]}; i++)); do
+        load_row "$i"
+        jq -n \
+            --arg path "${WT_PATHS[i]}" --arg branch "${WT_BRANCHES[i]}" \
+            --arg head "${WT_HEADS[i]}" --arg kind "$ROW_KIND" \
+            --arg upstream "$ROW_UPSTREAM" --argjson current "$ROW_CURRENT" \
+            --argjson dirty "$ROW_DIRTY" --argjson ahead "$ROW_AHEAD" \
+            --argjson behind "$ROW_BEHIND" \
+            'def opt: if . == "" then null else . end;
+             {path: $path, branch: ($branch | opt), head: $head, kind: $kind,
+              current: $current, dirty: $dirty, ahead: $ahead, behind: $behind,
+              upstream: ($upstream | opt)}'
+    done | jq -s .
+}
+
+cmd_list() {
+    local format=table
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+        --json) format=json ;;
+        *) usage_die list "unknown argument: $1" ;;
+        esac
+        shift
+    done
+    load_worktrees
+    if [[ $format == json ]]; then
+        command -v jq >/dev/null 2>&1 || die "--json needs jq"
+        render_json
+    else
+        render_rows table
+    fi
+}
+
+# --- create and navigate ------------------------------------------------
+
+# Copies files that git ignores and that .worktreeinclude selects.
+copy_included() {
+    local target=$1 include="$MAIN/.worktreeinclude" entry file
+    [[ -f "$include" ]] || return 0
+    while IFS= read -r -d '' entry; do
+        if git -C "$MAIN" check-ignore -q -- "$entry"; then
+            copy_entry "${entry%/}" "$target"
+        elif [[ "$entry" == */ ]]; then
+            # A matched directory that git does not ignore as a whole.
+            while IFS= read -r -d '' file; do
+                if git -C "$MAIN" check-ignore -q -- "$file"; then
+                    copy_entry "$file" "$target"
+                fi
+            done < <(git -C "$MAIN" ls-files -o -i -z --exclude-from="$include" -- "$entry")
+        fi
+    done < <(git -C "$MAIN" ls-files -o -i -z --directory --exclude-from="$include")
+}
+
+copy_entry() {
+    local entry=$1 target=$2
+    [[ ! -e "$target/$entry" ]] || return 0
+    mkdir -p "$(dirname "$target/$entry")"
+    # -c clones on APFS, so large directories cost almost nothing.
+    cp -cR "$MAIN/$entry" "$target/$entry" 2>/dev/null || cp -R "$MAIN/$entry" "$target/$entry"
+    note "copied: $entry"
+}
+
+require_rex() {
+    command -v rex >/dev/null 2>&1 || die "rex is not installed"
+    command -v jq >/dev/null 2>&1 || die "opening a tab needs jq"
+    [[ -n "${REX_SERVER:-}" ]] || die "not inside a Rex terminal (REX_SERVER is unset)"
+}
+
+# A tab is found again by the label of its terminal block. Tab labels are not
+# usable: the Rex extensions rewrite them.
+open_tab() {
+    local path=$1 name=$2 label json id block
+    label="wk:${MAIN##*/}/$name"
+    json=$(rex block ls --json) || die "cannot list Rex blocks"
+    id=$(jq -r --arg label "$label" \
+        '[(.blocks? // .)[] | select(.label == $label) | .window_id][0] // empty' <<<"$json")
+    if [[ -n "$id" ]]; then
+        rex window focus "$id" >/dev/null || die "cannot focus the Rex tab of $name"
+    else
+        json=$(rex window new -c "$path" --json) || die "cannot create a Rex tab for $name"
+        block=$(jq -r '.block_ids[0]' <<<"$json")
+        rex block rename "$block" "$label" >/dev/null || die "cannot label the Rex tab of $name"
+    fi
+}
+
+cmd_new() {
+    local branch="" base="" open=no copy=yes
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+        --base)
+            [[ $# -ge 2 ]] || usage_die new "--base needs a value"
+            base=$2
+            shift
+            ;;
+        --base=*) base=${1#--base=} ;;
+        --open) open=yes ;;
+        --no-copy) copy=no ;;
+        -*) usage_die new "unknown flag: $1" ;;
+        *)
+            [[ -z "$branch" ]] || usage_die new "one branch at a time"
+            branch=$1
+            ;;
+        esac
+        shift
+    done
+    [[ -n "$branch" ]] || usage_die new "missing branch name"
+    git check-ref-format --branch "$branch" >/dev/null 2>&1 || usage_die new "invalid branch name: $branch"
+    [[ $open == no ]] || require_rex
+    load_worktrees
+
+    local i
+    for ((i = 0; i < ${#WT_PATHS[@]}; i++)); do
+        [[ "${WT_BRANCHES[i]}" != "$branch" ]] || die "$branch is already checked out at ${WT_PATHS[i]} (see: wk switch)"
+    done
+
+    local path="${MAIN%.git}.worktrees/${branch//\//-}"
+    [[ ! -e "$path" ]] || die "path exists: $path"
+
+    if git -C "$MAIN" show-ref --verify --quiet "refs/heads/$branch"; then
+        [[ -z "$base" ]] || usage_die new "--base has no effect: branch $branch exists"
+        git -C "$MAIN" worktree add "$path" "$branch" >&2 || die "git worktree add failed"
+    elif [[ -z "$base" ]] && git -C "$MAIN" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+        git -C "$MAIN" worktree add --track -b "$branch" "$path" "origin/$branch" >&2 || die "git worktree add failed"
+    else
+        [[ -n "$base" ]] || base=$(default_branch)
+        git -C "$MAIN" worktree add --no-track -b "$branch" "$path" "$base" >&2 || die "git worktree add failed"
+    fi
+
+    [[ $copy == no ]] || copy_included "$path"
+    printf '%s\n' "$path"
+    emit_cd "$path"
+    [[ $open == no ]] || open_tab "$path" "$branch"
+}
+
+cmd_switch() {
+    local query="" create=no
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+        -c | --create) create=yes ;;
+        -*) usage_die switch "unknown flag: $1" ;;
+        *)
+            [[ -z "$query" ]] || usage_die switch "one name at a time"
+            query=$1
+            ;;
+        esac
+        shift
+    done
+    [[ -n "$query" ]] || usage_die switch "missing name"
+    load_worktrees
+    if find_worktree "$query"; then
+        printf '%s\n' "${WT_PATHS[REPLY]}"
+        emit_cd "${WT_PATHS[REPLY]}"
+    elif [[ $create == yes ]]; then
+        cmd_new "$query"
+    else
+        die "no worktree for '$query' (create it with: wk new $query)"
+    fi
+}
+
+cmd_path() {
+    [[ $# -le 1 ]] || usage_die path "one name at a time"
+    [[ "${1:-}" != -* ]] || usage_die path "unknown flag: $1"
+    load_worktrees
+    if [[ -z "${1:-}" ]]; then
+        printf '%s\n' "$MAIN"
+    else
+        resolve_worktree "$1"
+        printf '%s\n' "${WT_PATHS[REPLY]}"
+    fi
+}
+
+cmd_open() {
+    [[ $# -le 1 ]] || usage_die open "one name at a time"
+    [[ "${1:-}" != -* ]] || usage_die open "unknown flag: $1"
+    require_rex
+    load_worktrees
+    resolve_worktree "${1:-}"
+    local path=${WT_PATHS[REPLY]} name=${WT_BRANCHES[REPLY]}
+    open_tab "$path" "${name:-${path##*/}}"
+    printf '%s\n' "$path"
+}
+
+# --- remove, merge, prune -----------------------------------------------
+
+# Removes one linked worktree. $4 is the branch policy: merged, force or keep.
+remove_worktree() {
+    local path=$1 branch=$2 force=$3 policy=$4 default=$5
+    local flags=()
+    [[ $force == no ]] || flags=(--force)
+    git -C "$MAIN" worktree remove ${flags[@]+"${flags[@]}"} "$path" >&2 || return 1
+    printf '%s\n' "$path"
+    [[ -n "$branch" && "$branch" != "$default" && $policy != keep ]] || return 0
+    if [[ $policy == force ]] || is_merged "$branch" "$default"; then
+        git -C "$MAIN" branch -D "$branch" >&2
+    else
+        note "kept branch $branch: not merged into $default (delete with: git branch -D $branch)"
+    fi
+}
+
+cmd_remove() {
+    local force=no keep=no names=() targets=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+        -f | --force) force=yes ;;
+        --keep-branch) keep=yes ;;
+        -*) usage_die remove "unknown flag: $1" ;;
+        *) names+=("$1") ;;
+        esac
+        shift
+    done
+    load_worktrees
+
+    local name
+    if [[ ${#names[@]} -eq 0 ]]; then
+        resolve_worktree ""
+        targets=("$REPLY")
+    else
+        for name in "${names[@]}"; do
+            resolve_worktree "$name"
+            targets+=("$REPLY")
+        done
+    fi
+
+    local i policy=merged default current
+    [[ $force == no ]] || policy=force
+    [[ $keep == no ]] || policy=keep
+    default=$(default_branch)
+    current=$(git rev-parse --show-toplevel 2>/dev/null) || current=""
+    # Check every target first, so that a refusal removes nothing.
+    for i in "${targets[@]}"; do
+        [[ $i -gt 0 ]] || die "the main worktree cannot be removed"
+        [[ $force == yes || -z "$(worktree_changes "${WT_PATHS[i]}")" ]] ||
+            die "$(branch_label "$i") has changes; --force discards them"
+    done
+
+    # The current directory can be one of the removed worktrees.
+    cd "$MAIN"
+    for i in "${targets[@]}"; do
+        remove_worktree "${WT_PATHS[i]}" "${WT_BRANCHES[i]}" "$force" "$policy" "$default" ||
+            die "did not remove ${WT_PATHS[i]}"
+        if [[ "${WT_PATHS[i]}" == "$current" ]]; then
+            emit_cd "$MAIN"
+        fi
+    done
+}
+
+cmd_merge() {
+    local query="" into="" keep=no
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+        --into)
+            [[ $# -ge 2 ]] || usage_die merge "--into needs a value"
+            into=$2
+            shift
+            ;;
+        --into=*) into=${1#--into=} ;;
+        --keep) keep=yes ;;
+        -*) usage_die merge "unknown flag: $1" ;;
+        *)
+            [[ -z "$query" ]] || usage_die merge "one name at a time"
+            query=$1
+            ;;
+        esac
+        shift
+    done
+    load_worktrees
+    resolve_worktree "$query"
+
+    local index=$REPLY path branch target current target_path=""
+    path=${WT_PATHS[index]} branch=${WT_BRANCHES[index]}
+    target=${into:-$(default_branch)}
+    current=$(git rev-parse --show-toplevel 2>/dev/null) || current=""
+
+    [[ -n "$branch" ]] || die "$path has a detached HEAD; nothing to merge"
+    [[ "$branch" != "$target" ]] || die "$branch is the target branch"
+    [[ $index -gt 0 || $keep == yes ]] || die "the main worktree cannot be removed; use --keep"
+    git -C "$MAIN" show-ref --verify --quiet "refs/heads/$target" || die "no local branch: $target"
+    [[ -z "$(worktree_changes "$path")" ]] || die "uncommitted changes in $path"
+    if find_worktree "$target" && [[ "${WT_BRANCHES[REPLY]}" == "$target" ]]; then
+        target_path=${WT_PATHS[REPLY]}
+        [[ -z "$(git -C "$target_path" status --porcelain --untracked-files=no)" ]] ||
+            die "uncommitted changes in $target_path"
+    fi
+
+    git -C "$path" rebase "$target" >&2 ||
+        die "rebase stopped. Resolve it in $path, run 'git rebase --continue', then wk merge again"
+    if [[ -n "$target_path" ]]; then
+        git -C "$target_path" merge --ff-only "$branch" >&2 || die "cannot fast-forward $target"
+    else
+        # A fetch from the same repository moves a branch only by fast-forward.
+        git -C "$MAIN" fetch --quiet . "$branch:$target" >&2 || die "cannot fast-forward $target"
+    fi
+    note "merged $branch into $target"
+
+    local result=${target_path:-$MAIN}
+    printf '%s\n' "$result"
+    [[ $keep == no ]] || return 0
+    cd "$MAIN"
+    git -C "$MAIN" worktree remove "$path" >&2 || die "merged, but did not remove $path"
+    git -C "$MAIN" branch -D "$branch" >&2
+    if [[ "$path" == "$current" ]]; then
+        emit_cd "$result"
+    fi
+}
+
+# A branch with a single reflog entry and no upstream has never had a commit.
+# It is new work, not merged work.
+is_fresh_branch() {
+    local entries
+    [[ -z "$(git -C "$MAIN" for-each-ref --format='%(upstream)' "refs/heads/$1")" ]] || return 1
+    entries=$(git -C "$MAIN" reflog show --format=%H "refs/heads/$1" 2>/dev/null | wc -l)
+    [[ $((entries)) -le 1 ]]
+}
+
+cmd_prune() {
+    local yes=no dry=no
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+        -y | --yes) yes=yes ;;
+        -n | --dry-run) dry=yes ;;
+        *) usage_die prune "unknown argument: $1" ;;
+        esac
+        shift
+    done
+    load_worktrees
+    [[ $dry == yes ]] || git -C "$MAIN" worktree prune >&2
+    load_worktrees
+
+    local i default branch path targets=()
+    default=$(default_branch)
+    for ((i = 1; i < ${#WT_PATHS[@]}; i++)); do
+        branch=${WT_BRANCHES[i]} path=${WT_PATHS[i]}
+        [[ -d "$path" && -n "$branch" && "$branch" != "$default" ]] || continue
+        is_merged "$branch" "$default" || continue
+        ! is_fresh_branch "$branch" || continue
+        [[ -z "$(worktree_changes "$path")" ]] || continue
+        targets+=("$i")
+    done
+
+    if [[ ${#targets[@]} -eq 0 ]]; then
+        note "nothing to prune"
+        return 0
+    fi
+    if [[ $dry == yes ]]; then
+        for i in "${targets[@]}"; do
+            printf '%s\t%s\n' "${WT_BRANCHES[i]}" "${WT_PATHS[i]}"
+        done
+        return 0
+    fi
+    if [[ $yes == no ]]; then
+        [[ -t 0 ]] || usage_die prune "no terminal to confirm; use --yes or --dry-run"
+        for i in "${targets[@]}"; do
+            note "  ${WT_BRANCHES[i]}  ${WT_PATHS[i]}"
+        done
+        local answer=""
+        printf 'Remove %s worktree(s) merged into %s? [y/N] ' "${#targets[@]}" "$default" >&2
+        read -r answer || true
+        [[ "$answer" == [yY] ]] || return 0
+    fi
+
+    local current
+    current=$(git rev-parse --show-toplevel 2>/dev/null) || current=""
+    cd "$MAIN"
+    for i in "${targets[@]}"; do
+        remove_worktree "${WT_PATHS[i]}" "${WT_BRANCHES[i]}" no merged "$default" ||
+            die "did not remove ${WT_PATHS[i]}"
+        if [[ "${WT_PATHS[i]}" == "$current" ]]; then
+            emit_cd "$MAIN"
+        fi
+    done
+}
+
+# --- picker -------------------------------------------------------------
+
+PICK_KEYS=$'enter cd · ctrl-n new · ctrl-t tab · ctrl-r reload\nctrl-d remove · alt-d force remove'
+
+picker_lines() {
+    load_worktrees
+    WK_COLOR=always render_rows lines
+}
+
+# fzf header text: the result of the removal, then the keys.
+picker_remove() {
+    { "$SELF" remove "$@" >/dev/null; } 2>&1 || true
+    printf '%s\n' "$PICK_KEYS"
+}
+
+# fzf actions: close the picker on success, show the error otherwise.
+picker_open() {
+    local message
+    if message=$("$SELF" open "$@" 2>&1 >/dev/null); then
+        printf 'abort\n'
+    else
+        printf 'change-header:%s\n' "$message"
+    fi
+}
+
+cmd_pick() {
+    [[ $# -eq 0 ]] || usage_die pick "unknown argument: $1"
+    [[ -t 0 ]] || usage_die pick "pick needs a terminal; use wk list"
+    command -v fzf >/dev/null 2>&1 || die "fzf is not installed"
+    load_worktrees
+
+    source "$SCRIPT_DIR/lib/dotfiles-shell.sh"
+    source "$DOTFILES_DIR/config/zsh/fzf.sh"
+
+    local self filter selected status=0
+    printf -v self '%q' "$SELF"
+    printf -v filter '%q' "$SCRIPT_DIR/lessfilter.sh"
+
+    selected=$(picker_lines | fzf \
+        --delimiter $'\t' --with-nth 2.. \
+        --border-label " wk: ${MAIN##*/} " \
+        --prompt 'worktree> ' \
+        --header "$PICK_KEYS" \
+        --preview "$filter {1}" \
+        --preview-window 'right,55%,<140(down,60%)' \
+        --bind "ctrl-n:become($self new {q})" \
+        --bind "ctrl-d:transform-header($self _remove {1})+reload($self _lines)" \
+        --bind "alt-d:transform-header($self _remove --force {1})+reload($self _lines)" \
+        --bind "ctrl-t:transform($self _open {1})" \
+        --bind "ctrl-r:reload($self _lines)" \
+        --bind 'ctrl-y:execute-silent(printf %s {1} | pbcopy)') || status=$?
+
+    # 1 is "no match" and 130 is escape.
+    [[ $status -ne 1 && $status -ne 130 ]] || return 0
+    [[ $status -eq 0 ]] || return "$status"
+    local path=${selected%%$'\t'*}
+    [[ -n "$path" ]] || return 0
+    printf '%s\n' "$path"
+    emit_cd "$path"
+}
+
+# --- entry point --------------------------------------------------------
+
+show_help() {
+    case "${1:-}" in
+    "") usage ;;
+    pick) usage_pick ;;
+    list | ls) usage_list ;;
+    new | add | create) usage_new ;;
+    switch | sw | cd) usage_switch ;;
+    path) usage_path ;;
+    open) usage_open ;;
+    remove | rm) usage_remove ;;
+    merge) usage_merge ;;
+    prune) usage_prune ;;
+    help) usage_help ;;
+    *) usage_die help "unknown command: $1" ;;
+    esac
+}
+
+main() {
+    local command=${1:-}
+    if [[ -z "$command" ]]; then
+        if [[ -t 0 && -t 1 ]]; then command=pick; else command=list; fi
+    else
+        shift
+    fi
+
+    case "$command" in
+    help | -h | --help)
+        show_help "${1:-}"
+        return
+        ;;
+    _lines) picker_lines && return ;;
+    _remove) picker_remove "$@" && return ;;
+    _open) picker_open "$@" && return ;;
+    esac
+
+    local argument
+    for argument in "$@"; do
+        if [[ "$argument" == -h || "$argument" == --help ]]; then
+            show_help "$command"
+            return
+        fi
+    done
+
+    case "$command" in
+    pick) cmd_pick "$@" ;;
+    list | ls) cmd_list "$@" ;;
+    new | add | create) cmd_new "$@" ;;
+    switch | sw | cd) cmd_switch "$@" ;;
+    path) cmd_path "$@" ;;
+    open) cmd_open "$@" ;;
+    remove | rm) cmd_remove "$@" ;;
+    merge) cmd_merge "$@" ;;
+    prune) cmd_prune "$@" ;;
+    *) usage_die "" "unknown command: $command" ;;
+    esac
+}
+
+main "$@"
