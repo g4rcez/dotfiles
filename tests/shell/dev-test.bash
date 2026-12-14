@@ -68,6 +68,22 @@ DOTFILES="$TEST_REPO_ROOT" "$script" ds-clean >/dev/null
 [[ ! -e src/.DS_Store ]] || fail '.DS_Store remains'
 [[ -f src/index.js ]] || fail 'ds-clean deleted a source file'
 
+make_temp_dir
+fakebin="$REPLY/bin"
+mkdir -p "$fakebin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*"\n' >"$fakebin/xcrun"
+# ssh stand-in: drop the host argument and run the remote command in a local shell.
+printf '#!/bin/sh\nshift\nexec sh -c "$*"\n' >"$fakebin/ssh"
+chmod +x "$fakebin/xcrun" "$fakebin/ssh"
+
+output="$(PATH="$fakebin:$PATH" DEV_NOTARY_APPLE_ID=me@example.invalid DEV_NOTARY_TEAM_ID=TEAM123456 DOTFILES="$TEST_REPO_ROOT" "$script" notary demo)"
+[[ "$output" == 'notarytool store-credentials demo-notary --apple-id me@example.invalid --team-id TEAM123456' ]] || fail "notary store ran: $output"
+output="$(PATH="$fakebin:$PATH" DOTFILES="$TEST_REPO_ROOT" "$script" notary history demo-notary)"
+[[ "$output" == 'notarytool history --keychain-profile demo-notary' ]] || fail "notary history ran: $output"
+if env -u DEV_NOTARY_APPLE_ID -u DEV_NOTARY_TEAM_ID PATH="$fakebin:$PATH" DOTFILES="$TEST_REPO_ROOT" "$script" notary demo >/dev/null 2>&1; then
+    fail 'notary stored credentials without DEV_NOTARY_APPLE_ID and DEV_NOTARY_TEAM_ID'
+fi
+
 output="$(DOTFILES="$TEST_REPO_ROOT" "$script" time echo hello 2>/dev/null)"
 [[ "$output" == hello ]] || fail "time changed the command stdout: $output"
 report="$(DOTFILES="$TEST_REPO_ROOT" "$script" time true 2>&1 >/dev/null)"

@@ -21,6 +21,7 @@ COMMANDS=(
     'time:time a command in ms and s with CPU and memory (-n runs, -w warmup runs)'
     'ip:print local and remote IP addresses (all: every interface address)'
     'ds-clean:delete .DS_Store files under the current directory'
+    'notary:store Apple notarytool credentials, or show history (needs DEV_NOTARY_APPLE_ID, DEV_NOTARY_TEAM_ID)'
 )
 # The menu and completion show this order, so new entries can go anywhere above.
 COMMANDS=("${(@o)COMMANDS}")
@@ -155,6 +156,34 @@ cmd_ds_clean() {
     fi
 
     find . -type f -name '*.DS_Store' -ls -delete
+}
+
+# The profile is always <name>-notary. Apple asks for the app-specific password itself.
+cmd_notary() {
+    local action=store
+    if [[ "${1-}" == history ]]; then
+        action=history
+        shift
+    fi
+    if (($# != 1)); then
+        print -u2 -r -- "Usage: dev notary [history] <name>"
+        return 2
+    fi
+    (($+commands[xcrun])) || {
+        print -u2 -r -- "dev notary: xcrun is not installed"
+        return 1
+    }
+
+    local profile="${1%-notary}-notary"
+    if [[ "$action" == history ]]; then
+        xcrun notarytool history --keychain-profile "$profile"
+        return
+    fi
+    if [[ -z "${DEV_NOTARY_APPLE_ID-}" || -z "${DEV_NOTARY_TEAM_ID-}" ]]; then
+        print -u2 -r -- "dev notary: set DEV_NOTARY_APPLE_ID and DEV_NOTARY_TEAM_ID"
+        return 1
+    fi
+    xcrun notarytool store-credentials "$profile" --apple-id "$DEV_NOTARY_APPLE_ID" --team-id "$DEV_NOTARY_TEAM_ID"
 }
 
 family_main "$@"
