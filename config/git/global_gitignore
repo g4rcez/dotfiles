@@ -13,3 +13,5 @@ node_modules
 npm-debug.log
 
 **/.claude/settings.local.json
+
+**/.claude/.cc-writes/
