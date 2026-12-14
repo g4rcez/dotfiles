@@ -7,7 +7,7 @@ Order is by the user's stated priority: review loop, tests loop, session visibil
 ## 1. Code-review loop in Neovim
 
 - **Pain:** reviewing AI-written diffs outside the editor, then retyping feedback to the AI.
-- **Idea:** a local Neovim module that opens a diff (reuse `codediff`/`diffview`), collects line comments, and sends them to the AI pane with `rex send`. See the shape in `references/neovim.md`.
+- **Idea:** a local Neovim module that opens a diff (reuse `codediff`/`diffview`), collects line comments, and sends them to the AI pane with `rex send`.
 - **Smallest first step:** a command that exports the current buffer's `haunt.nvim` annotations as a markdown block and copies or sends it. Check if `haunt` can enumerate annotations before writing anything.
 - **Risks:** key conflicts, picker layout rules (Snacks), diff plugin API changes.
 - **Check:** headless test for the export function with literal input and output.
@@ -15,7 +15,7 @@ Order is by the user's stated priority: review loop, tests loop, session visibil
 ## 2. Verify loop for AI changes
 
 - **Pain:** the AI stops at "it should work".
-- **Done in this skill:** the verify loop and the check table (`references/verify.md`).
+- **Done already:** the verify loop (`bash tests/shell/repo-rules-test.bash`).
 - **Candidate improvements:**
   - A `bin/` entry that maps changed paths to checks (a thin layer on `bin/repo-check --dry-run`) so the AI and the user run the same command.
   - A hook that runs the matching check after edits (the repo has a `format-on-edit` test, so check how that hook is wired first).
@@ -25,7 +25,7 @@ Order is by the user's stated priority: review loop, tests loop, session visibil
 ## 3. Live view of AI sessions
 
 - **Pain:** not seeing which sessions work, wait, or finished.
-- **Exists:** `bin/ai sessions|monitor|--_statusline`, cockpit sidebar and panel (see `references/rex-and-sessions.md`).
+- **Exists:** `bin/ai sessions|monitor|--_statusline`, cockpit sidebar and panel.
 - **Candidate improvements, in order of value:**
   1. A "needs you" state that separates "done" from "waiting for input".
   2. The sidebar shows all agents per session, not the first one.
