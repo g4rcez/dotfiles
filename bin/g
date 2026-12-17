@@ -18,6 +18,7 @@ COMMANDS=(
     'merge-with:update a branch, then merge it into the current one'
     'rebase-with:update a branch, then rebase the current one onto it'
     'mergewith:alias of merge-with'
+    'mergewith:alias of merge-with'
     'rebasewith:alias of rebase-with'
     'rebase:run git rebase with the given arguments'
     'squash:interactive rebase of the last N commits'
@@ -30,6 +31,7 @@ COMMANDS=(
     'tag:create a tag and push it'
     'tag-pick:pick a tag with fzf'
     'worktree-clean:pick and remove linked worktrees with fzf'
+    'worktree-nuke:remove all worktrees'
 )
 
 # Prints the basename of the first existing ref in $2..., or the fallback $1 when none exists.
@@ -267,5 +269,10 @@ cmd_worktree_clean() {
         done
     done
 }
+
+cmd_worktree_nuke() {
+    git worktree list --porcelain | grep '^worktree ' | cut -d ' ' -f 2- | tail -n +2 | xargs -I {} git worktree remove --force "{}"
+}
+
 
 family_main "$@"

@@ -8,6 +8,15 @@ typeset -gA _family_completers=(
     gitx:rebase-with _git_branch_arg
     gitx:compare _git_compare_args
     gitx:restore _git_restore_args
+    g:switch _git_branch_arg
+    g:new _git_branch_arg
+    g:merge-with _git_branch_arg
+    g:mergewith _git_branch_arg
+    g:rebase-with _git_branch_arg
+    g:rebasewith _git_branch_arg
+    g:compare _git_compare_args
+    g:restore _git_restore_args
+    g:worktree-clean _family_directories
     ghpr:create _git_branch_arg
     ghpr:draft _git_branch_arg
     ghpr:desc _git_pr_arg
@@ -29,6 +38,10 @@ _family_commit_scope() {
         '(-s --skip --no-verify)'{-s,--skip,--no-verify}'[skip pre-commit and commit-msg hooks]' \
         '(-h --help)'{-h,--help}'[show help]' \
         '::commit message (type: msg):'
+}
+
+_family_directories() {
+    _arguments '1:directory:_files -/'
 }
 
 _family_listening_ports() {
@@ -63,4 +76,4 @@ _family() {
     "$completer"
 }
 
-compdef _family commit gitx ghpr ghx proc dk rmx filex pick nodex zshx dev
+compdef _family g commit gitx ghpr ghx proc dk rmx filex pick nodex zshx dev
