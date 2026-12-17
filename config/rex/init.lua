@@ -283,7 +283,7 @@ bind.prefix("-", "pane.split", { direction = "down" })
 bind.prefix("\\", "pane.split", { direction = "right" })
 
 -- Copy/vim mode
-bind.prefix("v", "copy_mode")
+bind.prefix("v", "pane.copy_mode.enter")
 bind.prefix("enter", "copy_mode")
 
 bind.cmd("e", "filepicker")

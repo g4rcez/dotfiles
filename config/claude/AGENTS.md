@@ -39,7 +39,9 @@ Repository and local instructions take precedence over this file.
 
 ## Git
 
-- Do not commit, create pull requests, rewrite history, or force-push.
+- Commit, push, and open a pull request only when the user's message asks for it. Never rewrite history or force-push.
+- Push to a protected `main` is never allowed: use a branch and a pull request.
+- For a request to commit, make small commits by topic. Stage hunks of your own work only.
 - Never use `git add -A`, `git add .`, `git reset --hard`, `git checkout .`, `git clean -fd`, `git stash`, or `git commit --no-verify`.
 - Stage only requested paths. Use a worktree only when requested.
 
