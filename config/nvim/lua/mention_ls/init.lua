@@ -1,24 +1,38 @@
 --- In-process LSP server that completes `@file` and `$skill` mentions for AI-harness prompts.
 local files = require "mention_ls.files"
 local skills = require "mention_ls.skills"
+local commands = require "mention_ls.commands"
 
 local LIMIT = 200
 local Kind = vim.lsp.protocol.CompletionItemKind
 
 local M = {}
 
---- Find the `@`/`$` mention that ends at the cursor.
---- The trigger must start a word, so `user@host` and `a$b` do not complete.
+--- Find the `@`/`$`/`/` mention that ends at the cursor.
+--- `@` and `$` must start a word, so `user@host` and `a$b` do not complete.
+--- `/` must start a line, as in a harness prompt, so paths and `and/or` do not complete.
 ---@param line string
 ---@param col integer byte offset of the cursor
 ---@return { trigger: string, query: string, start_col: integer }?
 function M.context(line, col)
     local before = line:sub(1, col)
-    local prefix, trigger, query = before:match "^(.-)([@$])([^%s]*)$"
-    if not prefix or not (prefix == "" or prefix:match "[%s%(%[]$") then
+    local prefix, trigger, query = before:match "^(.-)([@$/])([^%s]*)$"
+    if not prefix then
+        return nil
+    end
+    local starts_mention = prefix == "" or prefix:match "[%s%(%[]$" ~= nil
+    if trigger == "/" then
+        starts_mention = prefix:match "^%s*$" ~= nil
+    end
+    if not starts_mention then
         return nil
     end
     return { trigger = trigger, query = query, start_col = #prefix }
+end
+
+--- Menu column text: the first part of a description, on one line.
+local function short(description)
+    return { description = vim.fn.strcharpart((description:gsub("%s+", " ")), 0, 70) }
 end
 
 local function item(label, new_text, filter_text, index, range, extra)
@@ -43,16 +57,40 @@ local function complete(params, callback)
     local range = { start = { line = row, character = ctx.start_col }, ["end"] = { line = row, character = col } }
 
     if ctx.trigger == "$" then
+        local harness = skills.harness(bufnr)
         local list = skills.list()
         if ctx.query ~= "" then
             list = vim.fn.matchfuzzy(list, ctx.query, { key = "name", limit = LIMIT })
         end
         local items = {}
         for i, skill in ipairs(list) do
-            items[i] = item(skill.name, "/" .. skill.name, "$" .. skill.name, i, range, {
+            items[i] = item(skill.name, skills.insert_text(skill.name, harness), "$" .. skill.name, i, range, {
                 kind = Kind.Module,
                 detail = "skill",
+                labelDetails = short(skill.description),
                 documentation = { kind = "markdown", value = ("%s\n\n`%s`"):format(skill.description, skill.path) },
+            })
+        end
+        return callback(nil, { isIncomplete = false, items = items })
+    end
+
+    if ctx.trigger == "/" then
+        local harness = skills.harness(bufnr)
+        if not harness then
+            return callback(nil, { isIncomplete = false, items = {} })
+        end
+        local list = commands.list(harness)
+        if ctx.query ~= "" then
+            list = vim.fn.matchfuzzy(list, ctx.query, { key = "name", limit = LIMIT })
+        end
+        local items = {}
+        for i, command in ipairs(list) do
+            local docs = command.path and ("%s\n\n`%s`"):format(command.description, command.path) or command.description
+            items[i] = item(command.name, "/" .. command.name, "/" .. command.name, i, range, {
+                kind = command.kind == "skill" and Kind.Module or Kind.Function,
+                detail = command.kind,
+                labelDetails = short(command.description),
+                documentation = { kind = "markdown", value = docs },
             })
         end
         return callback(nil, { isIncomplete = false, items = items })
@@ -102,7 +140,7 @@ function M.cmd(dispatchers)
                 capabilities = {
                     positionEncoding = "utf-8",
                     textDocumentSync = { openClose = false, change = 0 },
-                    completionProvider = { triggerCharacters = { "@", "$" } },
+                    completionProvider = { triggerCharacters = { "@", "$", "/" } },
                 },
                 serverInfo = { name = "mention_ls" },
             })

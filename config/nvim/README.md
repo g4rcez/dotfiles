@@ -98,7 +98,9 @@ Located in `lua/config/lsp.lua`:
 **AI-harness mentions** (`lua/mention_ls`, an in-process LSP server for markdown and text buffers):
 
 - `@` completes files below the working directory. It runs `fd` and respects `.gitignore`, also outside a git repository.
-- `$` completes skills from `$PWD/.claude/skills`, `$PWD/.agents/skills`, `~/.claude/skills` and `~/.agents/skills`. Accepting one inserts `/skill-name`. Project skills win over home skills with the same name.
+- `$` completes skills from the project and home folders of Claude, Codex, pi and omp (`.claude`, `.agents`, `.codex`, `.pi`, `.omp`), and from the Claude Code plugins that `settings.json` enables (`plugin:skill`). Project skills win over home skills with the same name. Accepting one inserts the syntax of the harness that opened Neovim: `/skill-name` for Claude Code, `/skill:name` for pi and omp (temp file `pi-extension-editor-*.md`, `*.omp.md`), and `$skill-name` otherwise (Codex).
+- `/` at the start of a line completes the commands of the harness that opened Neovim, each with its description: built-in commands, command files (Claude: `.claude/commands` and plugin `commands/` as `plugin:name`; Codex: `.codex/prompts` as `prompts:name`; pi: `prompts/`; omp: `commands/`, `prompts/`) and, for Claude, pi and omp, skills. A built-in wins over a command or skill with the same name. Without a known harness, `/` offers no commands. The built-in lists are in `lua/mention_ls/builtins.lua`; pi and omp come from their sources, so refresh them after an upgrade.
+- Harness detection: `$MENTION_HARNESS` (`claude|codex|pi|omp`) first, then the temp file name (`pi-extension-editor-*.md`, `pi-editor-*.md`, `*.omp.md`), then the Claude Code temp file name (`claude-prompt-*.md`) or `CLAUDE_CODE_ENTRYPOINT`. Codex leaves no signal, so export `MENTION_HARNESS=codex` where you start it.
 - The completion menu opens by itself only after `@` or `$`; it stays hidden in normal prose.
 - Test: `nvim --headless -u NONE -l tests/mention_ls.lua`
 
@@ -489,6 +491,8 @@ vim.opt.your_option = value
 | `[[` / `]]` | Treesitter textobject movement | Code buffers |
 | `[d` / `]d` | Mini/LSP diagnostic navigation | All/LSP buffers |
 | `<C-j>` / `<C-k>` | Blink insert completion; multicursor normal/visual | Mode-specific |
+| `<C-n>` | multicursor: select the word and add a cursor on its next match | Normal/visual |
+| `<Esc>` / `<C-m>` | multicursor: clear all cursors (while cursors exist) | Normal mode |
 
 ## Troubleshooting
 
