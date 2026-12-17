@@ -27,6 +27,7 @@ _wk() {
     commands=(
         'pick:fzf picker'
         'list:list worktrees'
+        'all:list linked worktrees of all repositories under a path'
         'new:create a worktree'
         'switch:go to a worktree'
         'path:print the path of a worktree'
@@ -47,6 +48,7 @@ _wk() {
     case $words[1] in
     pick) _arguments $help ;;
     list | ls) _arguments $help '--json[print JSON]' ;;
+    all) _arguments $help '1:directory:_files -/' ;;
     new | add | create)
         _arguments $help \
             '--base=[start point of the new branch]:ref:_wk_branches' \

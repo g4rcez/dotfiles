@@ -15,6 +15,7 @@ Usage: wk [command] [arguments]
 Commands:
   pick                  fzf picker (default in a terminal)
   list [--json]         list worktrees (default without a terminal)
+  all [path]            list the linked worktrees of all repositories under a path
   new <branch>          create a worktree
   switch <name>         go to a worktree
   path [name]           print the path of a worktree
@@ -63,6 +64,19 @@ default branch (↑↓), commits against upstream (⇡⇣), last commit, path.
   --json   array of {path, branch, head, kind, current, dirty, ahead,
            behind, upstream}. kind is "main", "linked" or "detached".
            ahead and behind compare with the default branch.
+EOF
+}
+
+usage_all() {
+    cat <<'EOF'
+Usage: wk all [path]
+
+Print the path of each linked worktree of all git repositories under path
+(default: the current directory), one per line. The main checkout of a
+repository is not listed. Worktrees outside path are listed too. Submodules and
+node_modules are skipped.
+
+Example: cd "$(wk all ~/projects | fzf)"
 EOF
 }
 
@@ -190,7 +204,7 @@ emit_cd() {
 }
 
 # Fills the parallel arrays WT_PATHS, WT_BRANCHES (empty when detached) and
-# WT_HEADS. Index 0 is the main worktree. NUL fields keep odd paths intact.
+# WT_HEADS for the repository of directory $1 (default: the current one). Index 0 is the main worktree. NUL fields keep odd paths intact.
 load_worktrees() {
     WT_PATHS=()
     WT_BRANCHES=()
@@ -208,7 +222,7 @@ load_worktrees() {
             path="" branch="" head=""
             ;;
         esac
-    done < <(git worktree list --porcelain -z 2>/dev/null)
+    done < <(git -C "${1:-.}" worktree list --porcelain -z 2>/dev/null)
     [[ ${#WT_PATHS[@]} -gt 0 ]] || die "not a git repository"
     MAIN="${WT_PATHS[0]}"
 }
@@ -426,6 +440,36 @@ cmd_list() {
     else
         render_rows table
     fi
+}
+
+# Prints the git directory of each repository under directory $1, NUL separated.
+# Linked worktrees share it, so each repository shows once.
+find_repositories() {
+    local entry dir
+    while IFS= read -r -d '' entry; do
+        dir=${entry%/.git}
+        [[ -z "$(git -C "$dir" rev-parse --show-superproject-working-tree 2>/dev/null)" ]] || continue
+        git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null | tr '\n' '\0' || true
+    done < <(find "$1" -name node_modules -prune -o -name .git -prune -print0 2>/dev/null) | sort -zu
+}
+
+cmd_all() {
+    [[ $# -le 1 ]] || usage_die all "one path at a time"
+    [[ "${1:-}" != -* ]] || usage_die all "unknown flag: $1"
+
+    local dir repo path found=no
+    dir=$(CDPATH='' cd -P -- "${1:-.}" 2>/dev/null && pwd) || die "not a directory: $1"
+    while IFS= read -r -d '' repo; do
+        load_worktrees "$repo"
+        # Index 0 is the main checkout.
+        for path in ${WT_PATHS[@]+"${WT_PATHS[@]:1}"}; do
+            # Git keeps a worktree registered after its folder or .git file is gone.
+            [[ -f "$path/.git" ]] || continue
+            printf '%s\n' "$path"
+            found=yes
+        done
+    done < <(find_repositories "$dir")
+    [[ $found == yes ]] || note "no worktrees under $dir"
 }
 
 # --- create and navigate ------------------------------------------------
@@ -835,6 +879,7 @@ show_help() {
     "") usage ;;
     pick) usage_pick ;;
     list | ls) usage_list ;;
+    all) usage_all ;;
     new | add | create) usage_new ;;
     switch | sw | cd) usage_switch ;;
     path) usage_path ;;
@@ -876,6 +921,7 @@ main() {
     case "$command" in
     pick) cmd_pick "$@" ;;
     list | ls) cmd_list "$@" ;;
+    all) cmd_all "$@" ;;
     new | add | create) cmd_new "$@" ;;
     switch | sw | cd) cmd_switch "$@" ;;
     path) cmd_path "$@" ;;

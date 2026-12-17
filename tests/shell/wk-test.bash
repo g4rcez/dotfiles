@@ -201,6 +201,37 @@ expect_status 0
 [[ -d "$trees/feature-fresh" ]] || fail 'prune removed a new branch without commits'
 [[ -d "$trees/feature-created" ]] || fail 'prune removed a new branch without commits'
 
+# --- all ------------------------------------------------------------------
+
+other="$tmp/nest/deep/other"
+git init -q -b main "$other"
+git -C "$other" commit -q --allow-empty -m 'other commit'
+git -C "$other" worktree add -q -b feature/x "$tmp/nest/deep/other.worktrees/feature-x"
+
+run all "$tmp/nest"
+expect_status 0
+[[ "$out" == "$tmp/nest/deep/other.worktrees/feature-x" ]] || fail "unexpected paths: $out"
+
+cd "$tmp/nest"
+run all
+cd "$repo"
+expect_status 0
+assert_contains "$out" "$tmp/nest/deep/other.worktrees/feature-x"
+
+# A folder that is left behind without its .git file is not a worktree.
+rm "$tmp/nest/deep/other.worktrees/feature-x/.git"
+run all "$tmp/nest"
+[[ -z "$out" ]] || fail "a folder that is not a worktree was listed: $out"
+
+mkdir "$tmp/empty"
+run all "$tmp/empty"
+expect_status 0
+[[ -z "$out" ]] || fail "expected no paths: $out"
+assert_contains "$err" 'no worktrees'
+run all "$tmp/nope"
+expect_status 1
+assert_contains "$err" 'not a directory'
+
 # --- preview --------------------------------------------------------------
 
 preview="$("$TEST_REPO_ROOT/bin/lessfilter.sh" "$trees/feature-fresh" 2>&1 || true)"
